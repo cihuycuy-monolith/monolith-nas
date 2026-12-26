@@ -21,7 +21,7 @@ partisi/format disk, pengaturan jaringan, daya (restart/matikan), bahasa Inggris
 4. Setelah restart, layar konsol menampilkan alamat web dan token setup.
 
 Diuji otomatis di QEMU/KVM: BIOS dan UEFI untuk disk VirtIO, VirtIO-SCSI, SATA, NVMe; BIOS saja untuk
-PVSCSI dan LSI SAS. VMware, VirtualBox, Hyper-V, RAID hardware (termasuk MegaRAID), dan PC fisik belum diuji.
+PVSCSI. VMware, VirtualBox, Hyper-V, kontroler LSI SAS dan MegaRAID, RAID hardware lain, dan PC fisik belum diuji.
 
 Belum mendukung Secure Boot: matikan di firmware atau pengaturan VM.
 

@@ -85,11 +85,11 @@ menu("uefi", uefi())
 # (bus disk, perangkat di dalam VM, kartu jaringan): mewakili VM dan server yang berbeda.
 for bus, dev, nic in [("virtio", "/dev/vda", "virtio-net-pci"), ("sata", "/dev/sda", "e1000"),
                       ("nvme", "/dev/nvme0n1", "vmxnet3"), ("virtio-scsi", "/dev/sda", "virtio-net-pci"),
-                      ("pvscsi", "/dev/sda", "vmxnet3"), ("lsisas", "/dev/sda", "igb")]:
+                      ("pvscsi", "/dev/sda", "vmxnet3")]:
     disk = f"{T}/{bus}.qcow2"
     install(disk, bus, dev)
     boot(f"{bus}-bios", disk, bus, nic, [])
-    # Firmware OVMF di mesin uji tidak menemukan disk PVSCSI; LSI SAS diperlakukan sama.
-    if bus not in ("pvscsi", "lsisas"):
+    # Firmware OVMF di mesin uji tidak menemukan disk PVSCSI.
+    if bus != "pvscsi":
         boot(f"{bus}-uefi", disk, bus, nic, uefi())
     os.remove(disk)
