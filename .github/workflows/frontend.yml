@@ -26,7 +26,7 @@ jobs:
       - name: Build antarmuka
         working-directory: frontend
         run: |
-          npm ci --legacy-peer-deps 2>&1 | tee ../install.log | tail -5
+          npm install --legacy-peer-deps 2>&1 | tee ../install.log | tail -5
           npm run lint 2>&1 | tee ../lint.log
           npm run build 2>&1 | tee ../build.log
       - name: Tangkapan layar
@@ -44,7 +44,7 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
-          mkdir -p out && cp -r shots *.log out/ 2>/dev/null || true
+          mkdir -p out && cp -r shots *.log frontend/package-lock.json out/ 2>/dev/null || true
           cd out
           git init -q --object-format=sha256 -b ci-frontend
           git add -A
