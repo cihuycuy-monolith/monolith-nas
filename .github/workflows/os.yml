@@ -29,7 +29,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential bc cpio rsync unzip libelf-dev libssl-dev ccache qemu-system-x86 >/dev/null
           git clone -q --depth 1 --branch "$BR_VERSION" https://github.com/buildroot/buildroot.git "$RUNNER_TEMP/buildroot"
-      - uses: actions/cache@v4
+      - name: Ambil cache build
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/br-dl
@@ -42,6 +43,14 @@ jobs:
           cd "$RUNNER_TEMP/buildroot"
           make O="$RUNNER_TEMP/out" BR2_EXTERNAL="$GITHUB_WORKSPACE/os" monolithos_x86_64_defconfig
           make O="$RUNNER_TEMP/out" 2>&1 | tee "$GITHUB_WORKSPACE/full.log" | grep --line-buffered '>>>'
+      - name: Simpan cache build (juga bila gagal)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/br-dl
+            ~/.buildroot-ccache
+          key: br-${{ env.BR_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Uji boot dan Docker
         run: sh os/test-boot.sh "$RUNNER_TEMP/out/images" "$GITHUB_WORKSPACE/boot.log"
       - name: Simpan log ke cabang ci-os
