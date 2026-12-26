@@ -1,0 +1,12 @@
+[Unit]
+Description=MonolithOS boot self-test
+ConditionKernelCommandLine=monolith.test=1
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/monolith-selftest
+
+[Install]
+WantedBy=multi-user.target

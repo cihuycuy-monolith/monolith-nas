@@ -1,0 +1,60 @@
+name: os
+on:
+  push:
+    paths: ['os/**', '.github/workflows/os.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  BR_VERSION: '2026.08.3'
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout (repositori SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD
+      - name: Siapkan mesin build
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc cpio rsync unzip libelf-dev libssl-dev ccache qemu-system-x86 >/dev/null
+          git clone -q --depth 1 --branch "$BR_VERSION" https://github.com/buildroot/buildroot.git "$RUNNER_TEMP/buildroot"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/br-dl
+            ~/.buildroot-ccache
+          key: br-${{ env.BR_VERSION }}-${{ github.run_id }}
+          restore-keys: br-${{ env.BR_VERSION }}-
+      - name: Build OS
+        run: |
+          export BR2_DL_DIR=$HOME/br-dl
+          cd "$RUNNER_TEMP/buildroot"
+          make O="$RUNNER_TEMP/out" BR2_EXTERNAL="$GITHUB_WORKSPACE/os" monolithos_x86_64_defconfig
+          make O="$RUNNER_TEMP/out" 2>&1 | tee "$GITHUB_WORKSPACE/full.log" | grep --line-buffered '>>>'
+      - name: Uji boot dan Docker
+        run: sh os/test-boot.sh "$RUNNER_TEMP/out/images" "$GITHUB_WORKSPACE/boot.log"
+      - name: Simpan log ke cabang ci-os
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          tail -200 full.log > out/build-tail.log 2>/dev/null || true
+          cp boot.log out/ 2>/dev/null || true
+          ls -l "$RUNNER_TEMP/out/images" > out/images.txt 2>/dev/null || true
+          cd out
+          git init -q --object-format=sha256 -b ci-os
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "log ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-os
