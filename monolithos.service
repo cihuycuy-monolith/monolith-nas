@@ -1,0 +1,20 @@
+[Unit]
+Description=MonolithOS home server dashboard
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/monolithos
+Restart=always
+RestartSec=3
+# Tanpa opsi yang membuat mount namespace: disk yang di-mount harus terlihat oleh host.
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LimitNOFILE=65536
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

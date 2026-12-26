@@ -1,0 +1,105 @@
+#!/bin/bash
+# Installer teks MonolithOS. Menghapus SELURUH isi disk yang dipilih.
+# monolithos.autoinstall=/dev/xxx pada kernel cmdline: instalasi tanpa tanya (untuk uji otomatis).
+set -euo pipefail
+medium=/run/live/medium
+target=/mnt/target
+auto=$(sed -n 's/.*monolithos\.autoinstall=\([^ ]*\).*/\1/p' /proc/cmdline)
+dmesg -n 1
+title="Installer MonolithOS"
+
+die() {
+  echo "GAGAL: $1" >&2
+  if [ -z "$auto" ]; then whiptail --title "$title" --msgbox "$1\n\nTekan Enter untuk membuka shell." 12 70; exec bash; fi
+  sleep 5; systemctl poweroff; exit 1
+}
+trap 'die "Instalasi berhenti di baris $LINENO. Lihat pesan di atas."' ERR
+
+# Disk tempat media instalasi tidak boleh ditawarkan.
+src=$(findmnt -no SOURCE "$medium" || true)
+skip=""
+[ -b "$src" ] && skip="/dev/$(lsblk -no PKNAME "$src" | head -1)"
+[ "$skip" = "/dev/" ] && skip="$src"
+
+if [ -n "$auto" ]; then
+  disk=$auto; password=""
+else
+  whiptail --title "$title" --msgbox "Selamat datang di MonolithOS.\n\nInstaller ini MENGHAPUS SELURUH ISI disk yang Anda pilih." 11 70
+  items=()
+  while read -r name bytes type; do
+    [ "$type" = disk ] && [ "$name" != "$skip" ] && [ "$bytes" -ge 16000000000 ] || continue
+    case "$name" in /dev/zram*|/dev/ram*|/dev/fd*) continue ;; esac
+    model=$(lsblk -dno MODEL "$name" | tr -s ' ')
+    items+=("$name" "$((bytes / 1000000000)) GB ${model:-disk}")
+  done < <(lsblk -dbnpo NAME,SIZE,TYPE)
+  [ ${#items[@]} -gt 0 ] || die "Tidak ada disk berukuran minimal 16 GB."
+  disk=$(whiptail --title "$title" --menu "Pilih disk tujuan" 18 74 8 "${items[@]}" 3>&1 1>&2 2>&3) || die "Instalasi dibatalkan."
+  answer=$(whiptail --title "$title" --inputbox "Semua data di $disk akan HILANG.\nKetik HAPUS untuk melanjutkan." 11 70 3>&1 1>&2 2>&3) || die "Instalasi dibatalkan."
+  [ "$answer" = HAPUS ] || die "Instalasi dibatalkan. Disk tidak diubah."
+  while true; do
+    password=$(whiptail --title "$title" --passwordbox "Sandi root untuk konsol (min. 12 karakter)" 10 70 3>&1 1>&2 2>&3) || die "Instalasi dibatalkan."
+    again=$(whiptail --title "$title" --passwordbox "Ulangi sandi root" 10 70 3>&1 1>&2 2>&3) || die "Instalasi dibatalkan."
+    [ ${#password} -ge 12 ] && [ "$password" = "$again" ] && break
+    whiptail --title "$title" --msgbox "Sandi terlalu pendek atau tidak sama." 8 60
+  done
+fi
+
+[ -b "$disk" ] || die "$disk bukan disk."
+# Disk yang masih dipakai RAID/LVM/mount tidak disentuh.
+if lsblk -nro TYPE,MOUNTPOINT "$disk" | awk '$1 ~ /raid|lvm|crypt/ || $2 != "" {f=1} END {exit !f}'; then
+  die "$disk sedang dipakai (RAID, LVM, atau ter-mount)."
+fi
+
+echo "[1/5] Membuat partisi di $disk"
+for p in $(lsblk -nrpo NAME "$disk" | tail -n +2); do wipefs -aq "$p"; done
+wipefs -aq "$disk"
+sgdisk --zap-all "$disk" >/dev/null
+sgdisk -n1:0:+1M -t1:ef02 -n2:0:+512M -t2:ef00 -n3:0:+10G -t3:8300 -n4:0:0 -t4:8300 "$disk" >/dev/null
+partprobe "$disk"; udevadm settle
+case "$disk" in *[0-9]) p="${disk}p" ;; *) p="$disk" ;; esac
+mkfs.vfat -F32 -n MONOEFI "${p}2" >/dev/null
+mkfs.ext4 -qF -L MONOROOT "${p}3"
+mkfs.ext4 -qF -L MONODATA "${p}4"
+
+echo "[2/5] Menyalin sistem"
+mkdir -p "$target"
+mount "${p}3" "$target"
+unsquashfs -f -q -n -d "$target" "$medium/live/filesystem.squashfs"
+mkdir -p "$target/boot/efi" "$target/srv/monolithos"
+mount "${p}2" "$target/boot/efi"
+mount "${p}4" "$target/srv/monolithos"
+
+echo "[3/5] Mengatur sistem"
+uuid() { blkid -s UUID -o value "$1"; }
+cat > "$target/etc/fstab" <<FSTAB
+UUID=$(uuid "${p}3") /               ext4 errors=remount-ro 0 1
+UUID=$(uuid "${p}2") /boot/efi       vfat umask=0077,nofail 0 2
+UUID=$(uuid "${p}4") /srv/monolithos ext4 defaults          0 2
+FSTAB
+serial=$(grep -o 'console=ttyS[^ ]*' /proc/cmdline || true)
+cat > "$target/etc/default/grub" <<GRUB
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=3
+GRUB_DISTRIBUTOR=MonolithOS
+GRUB_CMDLINE_LINUX_DEFAULT="quiet"
+GRUB_CMDLINE_LINUX="console=tty0 $serial"
+GRUB_DISABLE_OS_PROBER=true
+GRUB
+[ -z "$password" ] || { printf 'root:%s\n' "$password" | chroot "$target" chpasswd; chroot "$target" passwd -u root >/dev/null; }
+
+echo "[4/5] Memasang bootloader (BIOS dan UEFI)"
+for d in dev proc sys; do mount --rbind "/$d" "$target/$d"; mount --make-rslave "$target/$d"; done
+chroot "$target" grub-install --target=i386-pc "$disk"
+chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram
+chroot "$target" update-grub
+
+echo "[5/5] Menyelesaikan"
+sync
+umount -R "$target"
+echo "MONOLITHOS-INSTALL-OK"
+if [ -z "$auto" ]; then
+  whiptail --title "$title" --msgbox "Instalasi selesai.\n\nCabut media instalasi, lalu tekan Enter untuk restart." 11 70
+  systemctl reboot
+else
+  systemctl poweroff
+fi

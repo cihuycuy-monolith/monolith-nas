@@ -1,0 +1,3 @@
+#!/bin/sh
+# Daftarkan kernel baru di menu boot.
+if [ -f /boot/grub/grub.cfg ]; then update-grub; fi

@@ -1,0 +1,7 @@
+[Unit]
+Description=Layar konsol MonolithOS
+After=monolithos.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/monolithos/console

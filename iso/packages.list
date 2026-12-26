@@ -1,0 +1,8 @@
+linux-image-amd64 live-boot systemd-sysv systemd-resolved systemd-timesyncd udev dbus
+grub-common grub2-common grub-pc-bin grub-efi-amd64-bin
+gdisk parted dosfstools e2fsprogs xfsprogs btrfs-progs exfatprogs squashfs-tools whiptail kbd console-setup
+iproute2 iputils-ping ca-certificates curl nano less pciutils usbutils
+openssl samba docker.io docker-cli iptables avahi-daemon
+open-vm-tools qemu-guest-agent hyperv-daemons
+intel-microcode amd64-microcode firmware-linux-free firmware-linux-nonfree firmware-misc-nonfree
+firmware-realtek firmware-bnx2 firmware-bnx2x firmware-qlogic firmware-netxen firmware-cavium firmware-amd-graphics

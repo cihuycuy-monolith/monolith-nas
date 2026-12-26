@@ -1,0 +1,10 @@
+[Unit]
+Description=Perbarui layar konsol MonolithOS
+
+[Timer]
+OnBootSec=3
+OnUnitActiveSec=15
+AccuracySec=1
+
+[Install]
+WantedBy=timers.target
