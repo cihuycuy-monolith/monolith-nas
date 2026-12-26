@@ -87,7 +87,7 @@ export function isInstalledInstance(paths: MonolithPaths, env: NodeJS.ProcessEnv
   return false;
 }
 
-export const MONOLITH_VERSION = '1.2.2';
+export const MONOLITH_VERSION = '1.2.3';
 
 /**
  * Increments a MONOLITH semantic version where the trailing patch digit rolls at 10
