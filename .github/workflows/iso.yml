@@ -2,7 +2,7 @@ name: ISO
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'frontend/**', '.github/workflows/frontend.yml']
   workflow_dispatch:
 concurrency:
   group: iso-${{ github.ref }}
