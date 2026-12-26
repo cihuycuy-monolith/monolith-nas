@@ -49,11 +49,13 @@ def drive(disk, bus):
         return d + ["-device", "ahci,id=a", "-device", "ide-hd,drive=d0,bus=a.0"]
     if bus == "nvme":
         return d + ["-device", "nvme,drive=d0,serial=mono"]
-    return d + ["-device", "megasas,id=r", "-device", "scsi-hd,drive=d0,bus=r.0"]
+    hba = {"virtio-scsi": "virtio-scsi-pci", "pvscsi": "pvscsi", "lsisas": "mptsas1068"}[bus]
+    return d + ["-device", f"{hba},id=r", "-device", "scsi-hd,drive=d0,bus=r.0"]
 
 def boot(name, disk, bus, nic, extra):
     mon = f"{T}/{name}.sock"
-    p = subprocess.Popen(base + extra + drive(disk, bus) + ["-monitor", f"unix:{mon},server,nowait",
+    serial = f"{T}/{name}-serial.log"
+    p = subprocess.Popen(base + extra + drive(disk, bus) + ["-monitor", f"unix:{mon},server,nowait", "-serial", f"file:{serial}",
         "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:18443-:8443", "-device", f"{nic},netdev=n"])
     ctx = ssl._create_unverified_context()  # sertifikat buatan sendiri, hanya uji lokal
     try:
@@ -70,6 +72,10 @@ def boot(name, disk, bus, nic, extra):
         assert st["setup"] is True, st
         time.sleep(25)
         screenshot(mon, f"{name}-konsol")
+        # Layar konsol harus benar-benar muncul, bukan hanya web yang hidup.
+        console = open(serial, errors="replace").read()
+        for want in ("M O N O L I T H", "Token setup", "https://10.0.2.15:8443", "login:"):
+            assert want in console, f"{name}: konsol tidak menampilkan {want!r}"
         print(f"OK {name}: {st}", flush=True)
     finally:
         p.kill(); p.wait()
@@ -78,7 +84,8 @@ menu("bios", [])
 menu("uefi", uefi())
 # (bus disk, perangkat di dalam VM, kartu jaringan): mewakili VM dan server yang berbeda.
 for bus, dev, nic in [("virtio", "/dev/vda", "virtio-net-pci"), ("sata", "/dev/sda", "e1000"),
-                      ("nvme", "/dev/nvme0n1", "vmxnet3"), ("megasas", "/dev/sda", "igb")]:
+                      ("nvme", "/dev/nvme0n1", "vmxnet3"), ("virtio-scsi", "/dev/sda", "virtio-net-pci"),
+                      ("pvscsi", "/dev/sda", "vmxnet3"), ("lsisas", "/dev/sda", "igb")]:
     disk = f"{T}/{bus}.qcow2"
     install(disk, bus, dev)
     boot(f"{bus}-bios", disk, bus, nic, [])

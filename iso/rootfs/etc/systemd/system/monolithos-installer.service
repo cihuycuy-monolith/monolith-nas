@@ -2,8 +2,6 @@
 Description=Installer MonolithOS
 ConditionKernelCommandLine=boot=live
 After=systemd-user-sessions.service
-Conflicts=getty@tty1.service serial-getty@ttyS0.service
-After=getty@tty1.service serial-getty@ttyS0.service
 
 [Service]
 Type=idle
