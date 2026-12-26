@@ -1,0 +1,52 @@
+name: frontend
+on:
+  push:
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout (repositori SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build antarmuka
+        working-directory: frontend
+        run: |
+          npm ci 2>&1 | tail -5
+          npm run lint 2>&1 | tee ../lint.log
+          npm run build 2>&1 | tee ../build.log
+      - name: Tangkapan layar
+        working-directory: frontend
+        run: |
+          mkdir -p ../shots
+          MONOLITH_STORAGE_ROOT=$RUNNER_TEMP/storage MONOLITH_DB_PATH=$RUNNER_TEMP/db/m.db NODE_ENV=production \
+            npx tsx server.ts > ../server.log 2>&1 &
+          npm install --no-save playwright@1 >/dev/null 2>&1
+          npx playwright install --with-deps chromium >/dev/null 2>&1
+          for i in $(seq 30); do curl -sf http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
+          SHOTS=$GITHUB_WORKSPACE/shots node ci/screens.mjs 2>&1 | tee ../screens.log
+      - name: Simpan log ke cabang ci-frontend
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cp -r shots *.log out/ 2>/dev/null || true
+          cd out
+          git init -q --object-format=sha256 -b ci-frontend
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "log ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-frontend

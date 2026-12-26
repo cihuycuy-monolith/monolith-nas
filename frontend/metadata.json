@@ -1,0 +1,6 @@
+{
+  "name": "Monolith OS",
+  "description": "Minimalist monochromatic self-hosted storage and workspace operating environment for Debian Linux with adaptive Desktop, Tablet, and Mobile interfaces.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
