@@ -20,6 +20,9 @@ partisi/format disk, pengaturan jaringan, daya (restart/matikan), bahasa Inggris
 3. Boot, pilih disk (minimal 16 GB, **seluruh isinya dihapus**), lalu buat sandi root konsol.
 4. Setelah restart, layar konsol menampilkan alamat web dan token setup.
 
+Diuji otomatis di QEMU/KVM: BIOS dan UEFI untuk disk VirtIO, VirtIO-SCSI, SATA, NVMe; BIOS saja untuk
+PVSCSI dan LSI SAS. VMware, VirtualBox, Hyper-V, RAID hardware (termasuk MegaRAID), dan PC fisik belum diuji.
+
 Belum mendukung Secure Boot: matikan di firmware atau pengaturan VM.
 
 ## Pasang di Debian/Ubuntu yang sudah ada

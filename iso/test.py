@@ -89,5 +89,7 @@ for bus, dev, nic in [("virtio", "/dev/vda", "virtio-net-pci"), ("sata", "/dev/s
     disk = f"{T}/{bus}.qcow2"
     install(disk, bus, dev)
     boot(f"{bus}-bios", disk, bus, nic, [])
-    boot(f"{bus}-uefi", disk, bus, nic, uefi())
+    # Firmware OVMF di mesin uji tidak menemukan disk PVSCSI; LSI SAS diperlakukan sama.
+    if bus not in ("pvscsi", "lsisas"):
+        boot(f"{bus}-uefi", disk, bus, nic, uefi())
     os.remove(disk)

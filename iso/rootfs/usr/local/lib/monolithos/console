@@ -25,6 +25,8 @@ ART
   [ -f /var/lib/monolithos/setup-token ] && echo "  Token setup: $(cat /var/lib/monolithos/setup-token)"
   echo
 } | sed 's/\\/\\\\/g' > "$tmp"
+# Bersihkan layar agar pembaruan tidak menumpuk logo lama.
+sed -i "1s/^/$(printf '\033')[H$(printf '\033')[2J/" "$tmp"
 if ! cmp -s "$tmp" /run/issue.d/monolithos.issue; then
   install -m 644 "$tmp" /run/issue.d/monolithos.issue
   agetty --reload 2>/dev/null || true
