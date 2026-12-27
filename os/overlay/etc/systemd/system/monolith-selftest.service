@@ -1,8 +1,9 @@
 [Unit]
 Description=MonolithOS boot self-test
 ConditionKernelCommandLine=monolith.test=1
+ConditionKernelCommandLine=!monolith.live
 Wants=network-online.target docker.service
-After=network-online.target docker.service
+After=network-online.target docker.service getty@tty1.service
 
 [Service]
 Type=oneshot

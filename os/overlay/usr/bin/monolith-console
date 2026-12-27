@@ -1,0 +1,124 @@
+#!/bin/bash
+# Layar konsol MonolithOS (layar monitor dan port serial): informasi perangkat
+# dan menu dasar. Tidak perlu login untuk melihatnya; shell perlu sandi root.
+. /usr/lib/monolithos/common.sh
+# Ctrl+C tidak keluar dari layar ini (program anak tetap menerimanya).
+trap ':' INT QUIT TSTP
+
+addresses() {
+	ip -4 -o addr show scope global |
+		awk '$2 !~ /^(docker|br-|veth)/ { split($4, a, "/"); printf "    %s  (%s)\n", a[1], $2 }'
+}
+
+screen() {
+	local ips
+	cat <<'ART'
+ __  __                   _ _ _   _      ___  ____
+|  \/  | ___  _ __   ___ | (_) |_| |__  / _ \/ ___|
+| |\/| |/ _ \| '_ \ / _ \| | | __| '_ \| | | \___ \
+| |  | | (_) | | | | (_) | | | |_| | | | |_| |___) |
+|_|  |_|\___/|_| |_|\___/|_|_|\__|_| |_|\___/|____/
+ART
+	printf '%52s\n\n' "Granite v$version"
+	echo "  Nama perangkat : $(hostname)"
+	ips=$(addresses)
+	if [ -n "$ips" ]; then
+		echo "  Alamat IP      :"
+		echo "$ips"
+	else
+		echo "  Alamat IP      : belum ada (periksa kabel jaringan)"
+	fi
+	if mountpoint -q /DATA; then
+		echo "  Data (/DATA)   : $(df -h /DATA | awk 'NR == 2 { print $4 " kosong dari " $2 }')"
+	else
+		echo "  Data (/DATA)   : TIDAK TERPASANG"
+	fi
+	echo
+	echo "  Antarmuka web belum ada di versi ini."
+	echo
+	echo "  [1] Segarkan            [4] Shell"
+	echo "  [2] Jaringan ke DHCP    [5] Restart"
+	echo "  [3] Atur sandi root     [6] Matikan"
+}
+
+confirm() {
+	local answer=
+	printf '\n  %s Ketik y untuk ya: ' "$1"
+	read -r -n 1 -t 30 answer
+	echo
+	[ "$answer" = y ]
+}
+
+pause() {
+	echo "  $1"
+	sleep 3
+}
+
+reset_network() {
+	local file
+	for file in /etc/systemd/network/*; do
+		[ "$file" = /etc/systemd/network/80-wired.network ] || rm -rf "$file"
+	done
+	cmp -s /usr/share/monolithos/80-wired.network /etc/systemd/network/80-wired.network ||
+		cp /usr/share/monolithos/80-wired.network /etc/systemd/network/80-wired.network
+	systemctl restart systemd-networkd
+}
+
+new_password() {
+	local first= second=
+	printf '\n  Sandi root baru (min. 8 karakter): '
+	read -r -s -t 60 first
+	printf '\n  Ulangi sandi: '
+	read -r -s -t 60 second
+	echo
+	if [ ${#first} -lt 8 ] || [ "$first" != "$second" ]; then
+		pause "Sandi tidak diubah: terlalu pendek atau tidak sama."
+	elif set_root_password /etc/shadow "$first"; then
+		pause "Sandi root diubah."
+	else
+		pause "Sandi gagal disimpan."
+	fi
+}
+
+open_shell() {
+	if grep -Eq '^root:[*!]?:|^root:!' /etc/shadow; then
+		pause "Sandi root belum dibuat. Pilih 3 lebih dulu."
+		return
+	fi
+	clear
+	echo "Masuk sebagai root. Ketik exit untuk kembali."
+	/bin/login root
+}
+
+last=
+while :; do
+	now=$(screen)
+	if [ "$now" != "$last" ]; then
+		clear
+		printf '%s\n\n  Pilihan: ' "$now"
+		last=$now
+	fi
+	key=
+	if IFS= read -r -s -n 1 -t 5 key; then
+		case $key in
+		1) last= ;;
+		2)
+			confirm "Kembalikan jaringan ke DHCP?" && reset_network
+			last=
+			;;
+		3)
+			new_password
+			last=
+			;;
+		4)
+			open_shell
+			last=
+			;;
+		5) confirm "Restart sekarang?" && systemctl reboot && sleep 60 || last= ;;
+		6) confirm "Matikan sekarang?" && systemctl poweroff && sleep 60 || last= ;;
+		esac
+	elif [ $? -le 128 ]; then
+		# Terminal tertutup; biarkan getty memulai ulang layar ini.
+		exit 0
+	fi
+done

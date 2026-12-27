@@ -1,0 +1,314 @@
+#!/bin/bash
+# Installer MonolithOS: memasang sistem ke satu disk. SELURUH isi disk itu dihapus.
+#
+# Parameter kernel untuk uji otomatis:
+#   monolith.autoinstall=auto|/dev/xxx  pasang tanpa bertanya, lalu matikan
+#   monolith.test=1                     sistem yang dipasang menjalankan uji mandiri
+set -uo pipefail
+. /usr/lib/monolithos/common.sh
+
+medium=/run/medium
+work=/run/installer
+log=$work/install.log
+auto=$(param monolith.autoinstall)
+title="Instalasi MonolithOS Granite v$version"
+min_bytes=15000000000
+disk=
+password=
+
+ui() { dialog --backtitle "$title" "$@"; }
+# Seperti ui, tetapi jawaban pengguna keluar di stdout.
+ask() { ui "$@" 3>&1 1>&2 2>&3; }
+
+# Disk tempat media instalasi berada; tidak boleh ditawarkan.
+medium_disk() {
+	local src parent
+	src=$(findmnt -no SOURCE "$medium" 2>/dev/null) || return 0
+	parent=$(lsblk -no PKNAME "$src" 2>/dev/null | head -n 1)
+	if [ -n "$parent" ]; then echo "/dev/$parent"; else echo "$src"; fi
+}
+
+# Baris "perangkat ukuran_byte" untuk setiap disk yang bisa dipakai.
+list_disks() {
+	local skip name size type ro
+	skip=$(medium_disk)
+	while read -r name size type ro; do
+		[ "$type" = disk ] && [ "$ro" = 0 ] || continue
+		case $name in
+		/dev/zram* | /dev/ram* | /dev/fd* | /dev/loop* | /dev/sr* | /dev/mmcblk*boot* | /dev/mmcblk*rpmb) continue ;;
+		esac
+		[ "$name" != "$skip" ] && [ "$size" -ge "$min_bytes" ] || continue
+		echo "$name $size"
+	done < <(lsblk -dbnpro NAME,SIZE,TYPE,RO)
+}
+
+describe() {
+	local size model
+	size=$(lsblk -dbno SIZE "$1")
+	model=$(lsblk -dno MODEL "$1" | sed 's/^ *//;s/ *$//')
+	echo "$((size / 1000000000)) GB  ${model:-disk}"
+}
+
+# Konsol serial yang dipakai saat memasang (mis. ttyS0,115200), bila ada.
+serial_console() {
+	local word found=
+	for word in $(cat /proc/cmdline); do
+		case $word in
+		console=ttyS*) found=${word#console=} ;;
+		esac
+	done
+	echo "$found"
+}
+
+partuuid() { blkid -c /dev/null -s PARTUUID -o value "$1"; }
+
+step() {
+	if [ -n "$auto" ]; then
+		echo "[$1%] $2"
+	else
+		printf 'XXX\n%s\n%s\nXXX\n' "$1" "$2"
+	fi
+	echo "== $2" >>"$log"
+}
+
+write_grub_cfg() {
+	local serial unit speed consoles="console=tty0" extra=
+	serial=$(serial_console)
+	[ -z "$serial" ] || consoles="$consoles console=$serial"
+	[ "$(param monolith.test)" != 1 ] || extra=" monolith.test=1"
+	{
+		echo "set default=0"
+		echo "set timeout=3"
+		if [ -n "$serial" ]; then
+			unit=${serial#ttyS}
+			unit=${unit%%,*}
+			speed=115200
+			case $serial in *,*) speed=${serial#*,} ;; esac
+			echo "serial --unit=$unit --speed=${speed%%[!0-9]*}"
+			echo "terminal_input --append serial"
+			echo "terminal_output --append serial"
+		fi
+		cat <<CFG
+menuentry "MonolithOS Granite v$version" {
+	insmod part_gpt
+	insmod squash4
+	regexp --set=disk '^([^,]*),' \$root
+	set root="\$disk,gpt3"
+	linux /boot/bzImage root=PARTUUID=$2 ro monolith.overlay=PARTUUID=$3 monolith.data=PARTUUID=$4 $consoles quiet$extra
+	initrd /boot/initramfs.cpio.gz
+}
+CFG
+	} >"$1"
+}
+
+# Daftarkan MonolithOS di menu boot UEFI. Berkas EFI/BOOT/BOOTX64.EFI tetap
+# menjadi cadangan bila firmware menolak.
+register_uefi() {
+	local entry
+	[ -d /sys/firmware/efi/efivars ] || return 0
+	for entry in $(efibootmgr 2>/dev/null | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} MonolithOS.*/\1/p'); do
+		efibootmgr -q -b "$entry" -B >>"$log" 2>&1 || true
+	done
+	efibootmgr -q --create --disk "$disk" --part 2 --label MonolithOS \
+		--loader '\EFI\BOOT\BOOTX64.EFI' >>"$log" 2>&1 || true
+}
+
+install_system() {
+	local p part i image size sys conf data
+	step 2 "Memeriksa $disk"
+	[ -b "$disk" ]
+	if lsblk -nro MOUNTPOINT "$disk" | grep -q .; then
+		echo "$disk sedang dipakai" >>"$log"
+		return 1
+	fi
+
+	step 5 "Membuat tabel partisi"
+	for part in $(lsblk -nrpo NAME "$disk" | tail -n +2); do
+		wipefs -aq "$part" >>"$log" 2>&1 || true
+	done
+	wipefs -aqf "$disk" >>"$log" 2>&1
+	sgdisk --zap-all "$disk" >>"$log" 2>&1 || true
+	sgdisk --clear \
+		-n 1:0:+1M -t 1:ef02 -c 1:MONOBIOS \
+		-n 2:0:+256M -t 2:ef00 -c 2:MONOEFI \
+		-n 3:0:+2G -t 3:8300 -c 3:MONOSYSA \
+		-n 4:0:+2G -t 4:8300 -c 4:MONOSYSB \
+		-n 5:0:+1G -t 5:8300 -c 5:MONOCONF \
+		-n 6:0:0 -t 6:8300 -c 6:MONODATA \
+		"$disk" >>"$log" 2>&1
+	blockdev --rereadpt "$disk" >>"$log" 2>&1 || true
+	udevadm settle --timeout=30 >>"$log" 2>&1 || true
+	case $disk in
+	*[0-9]) p=${disk}p ;;
+	*) p=$disk ;;
+	esac
+	for i in $(seq 30); do
+		[ -b "${p}6" ] && break
+		sleep 1
+	done
+	for i in 1 2 3 4 5 6; do
+		wipefs -aq "$p$i" >>"$log" 2>&1
+	done
+
+	step 15 "Memformat partisi"
+	mkfs.vfat -F 32 -n MONOEFI "${p}2" >>"$log" 2>&1
+	mkfs.ext4 -q -F -L MONOCONF "${p}5" >>"$log" 2>&1
+	mkfs.ext4 -q -F -m 1 -L MONODATA "${p}6" >>"$log" 2>&1
+
+	step 30 "Menyalin sistem"
+	image=$medium/monolith/rootfs.squashfs
+	size=$(wc -c <"$image")
+	dd if="$image" of="${p}3" bs=4M conv=fsync >>"$log" 2>&1
+	step 65 "Memeriksa hasil salinan"
+	echo 3 >/proc/sys/vm/drop_caches
+	[ "$(head -c "$size" "${p}3" | sha256sum)" = "$(sha256sum <"$image")" ]
+
+	step 75 "Menyimpan pengaturan"
+	mkdir -p "$work/conf"
+	mount "${p}5" "$work/conf"
+	mkdir -p "$work/conf/etc/upper" "$work/conf/etc/work" "$work/conf/var/upper" "$work/conf/var/work"
+	if [ -n "$password" ]; then
+		install -m 600 /etc/shadow "$work/conf/etc/upper/shadow"
+		set_root_password "$work/conf/etc/upper/shadow" "$password"
+	fi
+	umount "$work/conf"
+
+	step 85 "Memasang bootloader (BIOS dan UEFI)"
+	mkdir -p "$work/esp"
+	mount "${p}2" "$work/esp"
+	grub-install --target=i386-pc --boot-directory="$work/esp/boot" "$disk" >>"$log" 2>&1
+	grub-install --target=x86_64-efi --efi-directory="$work/esp" --boot-directory="$work/esp/boot" \
+		--removable --no-nvram >>"$log" 2>&1
+	sys=$(partuuid "${p}3")
+	conf=$(partuuid "${p}5")
+	data=$(partuuid "${p}6")
+	[ -n "$sys" ] && [ -n "$conf" ] && [ -n "$data" ]
+	write_grub_cfg "$work/esp/boot/grub/grub.cfg" "$sys" "$conf" "$data"
+	umount "$work/esp"
+	register_uefi
+
+	step 95 "Menyelesaikan"
+	sync
+	step 100 "Selesai"
+}
+
+choose_disk() {
+	local name size items=()
+	udevadm settle --timeout=30 || true
+	while read -r name size; do
+		items+=("$name" "$(describe "$name")")
+	done < <(list_disks)
+	if [ ${#items[@]} -eq 0 ]; then
+		ui --title "Disk tidak ditemukan" --msgbox \
+			"Tidak ada disk tujuan berukuran minimal 16 GB.\n\nPasang disk (di VM: disk virtual 32 GB atau lebih), lalu coba lagi." 10 70
+		return 1
+	fi
+	disk=$(ask --title "Pilih disk" --menu "Pilih disk tempat MonolithOS dipasang:" 18 74 8 "${items[@]}")
+}
+
+confirm_erase() {
+	local answer
+	answer=$(ask --title "Konfirmasi" --inputbox \
+		"Semua data di $disk akan DIHAPUS PERMANEN:\n$(describe "$disk")\n\nKetik HAPUS (huruf besar) untuk melanjutkan." 12 70) || return 1
+	[ "$answer" = HAPUS ]
+}
+
+choose_password() {
+	local again
+	while :; do
+		password=$(ask --title "Sandi root" --insecure --passwordbox \
+			"Dipakai untuk masuk ke shell dari layar konsol.\nMinimal 8 karakter. Kosongkan bila ingin diatur nanti." 11 70) || return 1
+		[ -z "$password" ] && return 0
+		again=$(ask --title "Sandi root" --insecure --passwordbox "Ulangi sandi:" 9 70) || return 1
+		[ ${#password} -ge 8 ] && [ "$password" = "$again" ] && return 0
+		ui --msgbox "Sandi kurang dari 8 karakter atau kedua isian berbeda." 7 66
+	done
+}
+
+wizard() {
+	local rc
+	choose_disk || return 0
+	if ! confirm_erase; then
+		ui --msgbox "Instalasi dibatalkan. Disk tidak diubah." 7 50
+		return 0
+	fi
+	choose_password || return 0
+	: >"$log"
+	(
+		set -e
+		install_system
+	) | ui --title "Memasang MonolithOS" --gauge "Menyiapkan..." 8 70 0
+	rc=${PIPESTATUS[0]}
+	umount "$work/conf" "$work/esp" 2>/dev/null
+	if [ "$rc" -ne 0 ]; then
+		ui --title "Instalasi gagal (catatan di bawah)" --textbox "$log" 22 76
+		return 0
+	fi
+	ui --title "Instalasi selesai" --ok-label "Restart" --msgbox \
+		"MonolithOS sudah terpasang di $disk.\n\nCabut USB instalasi (di VM: lepaskan ISO), lalu pilih Restart." 10 70
+	sync
+	systemctl reboot
+	sleep infinity
+}
+
+main_menu() {
+	local choice
+	while :; do
+		choice=$(ask --title "Menu instalasi" --no-cancel --menu "" 12 60 4 \
+			pasang "Pasang MonolithOS" shell "Buka shell (untuk ahli)" \
+			restart "Restart komputer" matikan "Matikan komputer") || continue
+		case $choice in
+		pasang) wizard ;;
+		shell)
+			clear
+			echo "Ketik exit untuk kembali ke installer."
+			bash --norc -i
+			;;
+		restart)
+			systemctl reboot
+			sleep infinity
+			;;
+		matikan)
+			systemctl poweroff
+			sleep infinity
+			;;
+		esac
+	done
+}
+
+mkdir -p "$work"
+: >"$log"
+dmesg -n 1
+case $(awk '{ print $NF }' /sys/class/tty/console/active) in
+ttyS*)
+	export TERM=vt220 NCURSES_NO_UTF8_ACS=1
+	stty rows 24 cols 80 2>/dev/null
+	;;
+*) export TERM=linux ;;
+esac
+
+if [ -n "$auto" ]; then
+	udevadm settle --timeout=30
+	sleep 3
+	disk=$auto
+	[ "$disk" != auto ] || disk=$(list_disks | head -n 1 | cut -d' ' -f1)
+	echo "MONOLITH-INSTALL ke $disk"
+	(
+		set -e
+		install_system
+	)
+	if [ $? -eq 0 ]; then
+		echo "MONOLITH-INSTALL-OK"
+	else
+		echo "MONOLITH-INSTALL-GAGAL"
+		tail -n 30 "$log"
+	fi
+	systemctl poweroff
+	sleep infinity
+fi
+
+if ui --title "Selamat datang" --yes-label "Mulai" --no-label "Menu" --yesno \
+	"\nInstaller ini memasang MonolithOS Granite v$version ke satu hard disk atau SSD.\n\nSELURUH isi disk yang Anda pilih akan dihapus." 12 70; then
+	wizard
+fi
+main_menu

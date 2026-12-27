@@ -1,13 +1,54 @@
 #!/bin/sh
-# Boot self-test used by CI: runs only with monolith.test=1 on the kernel command line.
-report() { echo "MONOLITH-TEST $*" > /dev/console; }
-for i in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 2; done
-if docker run --rm hello-world 2>&1 | grep -q "Hello from Docker"; then
-	report "docker OK"
+# Uji mandiri untuk CI; hanya berjalan bila monolith.test=1 ada di parameter kernel.
+# Boot pertama membuat penanda, boot kedua memastikan penanda itu bertahan.
+. /usr/lib/monolithos/common.sh
+report() { echo "MONOLITH-TEST $*" >/dev/console; }
+check() {
+	name=$1
+	shift
+	if "$@" >/tmp/selftest.log 2>&1; then
+		report "$name OK"
+	else
+		report "$name GAGAL"
+		tail -n 20 /tmp/selftest.log >/dev/console
+	fi
+}
+
+check root-hanya-baca sh -c 'findmnt -no FSTYPE,OPTIONS / | grep -Eq "^squashfs +ro"'
+check data sh -c '[ "$(findmnt -no FSTYPE /DATA)" = ext4 ]'
+check folder-data sh -c 'for d in AppData Documents Downloads Gallery Media Backup; do [ -d "/DATA/$d" ] || exit 1; done'
+check versi grep -q "PRETTY_NAME=\"MonolithOS Granite v$version\"" /etc/os-release
+check konsol systemctl is-active getty@tty1.service
+
+for i in $(seq 60); do
+	docker info >/dev/null 2>&1 && break
+	sleep 2
+done
+
+if [ -f /DATA/AppData/.selftest ]; then
+	report "boot-kedua OK"
+	check bertahan-etc test -f /etc/monolith-selftest
+	check bertahan-var test -f /var/lib/monolith-selftest
+	check bertahan-docker docker image inspect hello-world
 else
-	report "docker GAGAL"
-	docker run --rm hello-world 2>&1 | tail -20 > /dev/console
-	journalctl -u docker --no-pager | tail -30 > /dev/console
+	report "boot-pertama OK"
+	touch /DATA/AppData/.selftest /etc/monolith-selftest /var/lib/monolith-selftest
 fi
+
+docker_hello() {
+	for try in 1 2 3; do
+		docker run --rm hello-world | grep -q "Hello from Docker" && return 0
+		sleep 5
+	done
+	journalctl -u docker --no-pager | tail -n 20
+	return 1
+}
+check docker docker_hello
+check compose docker compose version
+check data-docker sh -c '[ "$(docker info -f "{{.DockerRootDir}}")" = /DATA/docker ]'
+
+report "unit-gagal: $(systemctl --failed --no-legend --plain | awk '{ print $1 }' | tr '\n' ' ')"
 report "selesai"
+sync
+sleep 10
 systemctl poweroff

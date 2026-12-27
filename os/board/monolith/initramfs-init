@@ -1,0 +1,117 @@
+#!/bin/sh
+# Initramfs MonolithOS: pasang sistem hanya-baca, lalu lapisan yang bisa ditulis,
+# baru serahkan ke systemd.
+#   monolith.live          boot dari media instalasi (perubahan hanya di RAM)
+#   root=PARTUUID=...      partisi sistem pada disk terpasang
+#   monolith.overlay=...   partisi pengaturan (lapisan /etc dan /var)
+#   monolith.data=...      partisi data, dipasang di /DATA
+export PATH=/bin
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs -o mode=755 tmpfs /run
+
+live=
+root=
+overlay=
+data=
+test_mode=
+for arg in $(cat /proc/cmdline); do
+	case $arg in
+	monolith.live) live=1 ;;
+	monolith.test=1) test_mode=1 ;;
+	root=PARTUUID=*) root=${arg#*PARTUUID=} ;;
+	monolith.overlay=PARTUUID=*) overlay=${arg#*PARTUUID=} ;;
+	monolith.data=PARTUUID=*) data=${arg#*PARTUUID=} ;;
+	esac
+done
+
+fail() {
+	echo
+	echo "MonolithOS tidak bisa melanjutkan boot: $1"
+	echo "MONOLITH-BOOT GAGAL: $1"
+	[ -z "$test_mode" ] || poweroff -f
+	echo "Matikan komputer lalu nyalakan lagi."
+	while :; do sleep 3600; done
+}
+
+# Cetak perangkat dengan PARTUUID $1; disk USB dan SCSI bisa muncul belakangan.
+device() {
+	[ -n "$1" ] || return 1
+	tries=0
+	while [ $tries -lt 60 ]; do
+		dev=$(blkid -c /dev/null -t "PARTUUID=$1" -o device | head -n 1)
+		if [ -n "$dev" ]; then
+			echo "$dev"
+			return 0
+		fi
+		tries=$((tries + 1))
+		sleep 1
+	done
+	return 1
+}
+
+find_medium() {
+	tries=0
+	while [ $tries -lt 60 ]; do
+		for sys in /sys/class/block/*; do
+			name=${sys##*/}
+			case $name in loop* | ram* | zram* | dm-* | md* | nbd*) continue ;; esac
+			for fstype in iso9660 vfat; do
+				mount -t $fstype -o ro "/dev/$name" /run/medium 2>/dev/null || continue
+				[ -f /run/medium/monolith/rootfs.squashfs ] && return 0
+				umount /run/medium
+			done
+		done
+		tries=$((tries + 1))
+		sleep 1
+	done
+	return 1
+}
+
+# Lapisan tulis di atas folder /$1 milik sistem; isinya disimpan di $2.
+layer() {
+	mkdir -p "$2/$1/upper" "$2/$1/work"
+	mount -t overlay -o "lowerdir=/newroot/$1,upperdir=$2/$1/upper,workdir=$2/$1/work" overlay "/newroot/$1" ||
+		fail "lapisan /$1 gagal dipasang"
+}
+
+check_fs() {
+	e2fsck -p "$1"
+	[ $? -lt 4 ]
+}
+
+if [ -n "$live" ]; then
+	mkdir -p /run/medium /run/live
+	find_medium || fail "media instalasi tidak ditemukan"
+	mount -t squashfs -o ro,loop /run/medium/monolith/rootfs.squashfs /newroot ||
+		fail "sistem di media instalasi rusak"
+	mount -t tmpfs -o mode=755 tmpfs /run/live
+	layer etc /run/live
+	layer var /run/live
+else
+	dev=$(device "$root") || fail "partisi sistem tidak ditemukan"
+	mount -t squashfs -o ro "$dev" /newroot || fail "partisi sistem rusak"
+	dev=$(device "$overlay") || fail "partisi pengaturan tidak ditemukan"
+	check_fs "$dev" || fail "partisi pengaturan $dev rusak dan perlu diperbaiki manual"
+	mkdir -p /run/overlay
+	mount -t ext4 -o noatime "$dev" /run/overlay || fail "partisi pengaturan gagal dipasang"
+	layer etc /run/overlay
+	layer var /run/overlay
+	mount -o move /run/overlay /newroot/mnt/overlay
+	# Data yang bermasalah tidak menghentikan boot: konsol harus tetap bisa dipakai.
+	if dev=$(device "$data") && check_fs "$dev" && mount -t ext4 -o noatime "$dev" /newroot/DATA; then
+		for dir in AppData Documents Downloads Gallery Media Backup; do
+			mkdir -p "/newroot/DATA/$dir"
+		done
+	else
+		echo "PERINGATAN: partisi data tidak bisa dipasang di /DATA."
+	fi
+fi
+
+mount -o move /run /newroot/run
+mount -o move /dev /newroot/dev
+mount -o move /sys /newroot/sys
+mount -o move /proc /newroot/proc
+exec switch_root /newroot /sbin/init

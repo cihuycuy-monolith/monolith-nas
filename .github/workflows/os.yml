@@ -3,6 +3,9 @@ on:
   push:
     paths: ['os/**', '.github/workflows/os.yml']
   workflow_dispatch:
+concurrency:
+  group: os-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 env:
@@ -23,13 +26,21 @@ jobs:
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch --depth 1 origin "$GITHUB_SHA"
           git checkout FETCH_HEAD
-      - name: Siapkan mesin build
+      - name: Siapkan mesin
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc cpio rsync unzip libelf-dev libssl-dev ccache qemu-system-x86 >/dev/null
-          git clone -q --depth 1 --branch "$BR_VERSION" https://github.com/buildroot/buildroot.git "$RUNNER_TEMP/buildroot"
+          sudo apt-get install -y -qq build-essential bc cpio rsync unzip libelf-dev libssl-dev ccache \
+            qemu-system-x86 qemu-utils ovmf xorriso grub-common >/dev/null
+      # ISO disimpan menurut isi sumbernya: perubahan pada skrip uji saja tidak membangun ulang.
+      - name: Ambil ISO dari cache
+        id: iso
+        uses: actions/cache/restore@v4
+        with:
+          path: images
+          key: iso-${{ env.BR_VERSION }}-${{ hashFiles('os/configs/**', 'os/board/**', 'os/overlay/**', 'os/external.*', 'os/Config.in') }}
       - name: Ambil cache build
+        if: steps.iso.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -37,31 +48,76 @@ jobs:
             ~/.buildroot-ccache
           key: br-${{ env.BR_VERSION }}-${{ github.run_id }}
           restore-keys: br-${{ env.BR_VERSION }}-
+      - name: Periksa konfigurasi kernel
+        if: steps.iso.outputs.cache-hit != 'true'
+        run: |
+          export BR2_DL_DIR=$HOME/br-dl
+          git clone -q --depth 1 --branch "$BR_VERSION" https://github.com/buildroot/buildroot.git "$RUNNER_TEMP/buildroot"
+          cd "$RUNNER_TEMP/buildroot"
+          make O="$RUNNER_TEMP/out" BR2_EXTERNAL="$GITHUB_WORKSPACE/os" monolithos_x86_64_defconfig
+          # Gagal cepat: siapkan kernel, GRUB, dan alat ISO dulu, lalu periksa sebelum build panjang.
+          make O="$RUNNER_TEMP/out" linux-configure grub2 host-xorriso host-mtools 2>&1 |
+            tee "$GITHUB_WORKSPACE/full.log" | grep --line-buffered '>>>'
+          for f in host/bin/grub-mkrescue host/bin/xorriso host/bin/mformat target/sbin/grub-install \
+            target/usr/lib/grub/i386-pc/boot_hybrid.img target/usr/lib/grub/x86_64-efi/modinfo.sh; do
+            [ -e "$RUNNER_TEMP/out/$f" ] || { echo "tidak ada: $f"; find "$RUNNER_TEMP/out" -name "${f##*/}"; exit 1; }
+          done
+          sh "$GITHUB_WORKSPACE/os/check-kernel.sh" "$GITHUB_WORKSPACE/os/board/monolith/linux.fragment" \
+            "$RUNNER_TEMP"/out/build/linux-6*/.config 2>&1 | tee "$GITHUB_WORKSPACE/kernel-options.log"
       - name: Build OS
+        if: steps.iso.outputs.cache-hit != 'true'
         run: |
           export BR2_DL_DIR=$HOME/br-dl
           cd "$RUNNER_TEMP/buildroot"
-          make O="$RUNNER_TEMP/out" BR2_EXTERNAL="$GITHUB_WORKSPACE/os" monolithos_x86_64_defconfig
-          make O="$RUNNER_TEMP/out" 2>&1 | tee "$GITHUB_WORKSPACE/full.log" | grep --line-buffered '>>>'
+          make O="$RUNNER_TEMP/out" 2>&1 | tee -a "$GITHUB_WORKSPACE/full.log" | grep --line-buffered '>>>'
+          mkdir -p "$GITHUB_WORKSPACE/images"
+          cp "$RUNNER_TEMP"/out/images/monolithos-*.iso "$GITHUB_WORKSPACE/images/"
+          ls -l "$RUNNER_TEMP/out/images" > "$GITHUB_WORKSPACE/images.txt"
       - name: Simpan cache build (juga bila gagal)
-        if: always()
+        if: always() && steps.iso.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             ~/br-dl
             ~/.buildroot-ccache
           key: br-${{ env.BR_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Uji boot dan Docker
-        run: sh os/test-boot.sh "$RUNNER_TEMP/out/images" "$GITHUB_WORKSPACE/boot.log"
+      - name: Simpan ISO ke cache
+        if: steps.iso.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: images
+          key: ${{ steps.iso.outputs.cache-primary-key }}
+      - name: Uji ISO di QEMU
+        timeout-minutes: 70
+        run: |
+          sudo chmod 666 /dev/kvm
+          python3 os/test.py images logs 2>&1 | tee test.log
+      - name: Unggah ISO
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monolithos-iso
+          path: images/*.iso
+          if-no-files-found: ignore
+          compression-level: 0
+      - name: Terbitkan rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd images && sha256sum monolithos-*.iso > SHA256SUMS)
+          gh release create "os-alpha-${{ github.run_number }}" images/monolithos-*.iso images/SHA256SUMS \
+            --prerelease --target "$GITHUB_SHA" --title "MonolithOS Granite (os-alpha-${{ github.run_number }})" \
+            --notes "ISO instalasi x86-64 (BIOS dan UEFI). Tulis ke USB dengan balenaEtcher atau Rufus mode DD, atau pasang sebagai CD di VM. Instalasi menghapus seluruh disk tujuan (minimal 16 GB). Matikan Secure Boot. Antarmuka web belum termasuk. Lolos uji instalasi di QEMU; belum diuji di perangkat fisik."
       - name: Simpan log ke cabang ci-os
         if: always()
         env:
           TOKEN: ${{ github.token }}
         run: |
           mkdir -p out
-          tail -200 full.log > out/build-tail.log 2>/dev/null || true
-          cp boot.log out/ 2>/dev/null || true
-          ls -l "$RUNNER_TEMP/out/images" > out/images.txt 2>/dev/null || true
+          cp -r logs/. out/ 2>/dev/null || true
+          cp test.log kernel-options.log images.txt out/ 2>/dev/null || true
+          tail -300 full.log > out/build-tail.log 2>/dev/null || true
+          echo "run=${{ github.run_number }} id=${{ github.run_id }} sha=$GITHUB_SHA status=${{ job.status }}" > out/RESULT
           cd out
           git init -q --object-format=sha256 -b ci-os
           git add -A
