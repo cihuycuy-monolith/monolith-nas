@@ -362,6 +362,13 @@ def run(name, function, *args):
 subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO, "-extract", "/boot/bzImage", f"{WORK}/bzImage",
                 "-extract", "/boot/initramfs.cpio.gz", f"{WORK}/initramfs"], check=True, capture_output=True)
 
+# SEMENTARA: diagnosa mptsas
+with VM("diag-mptsas", medium("cd", "diag", False) + drive("mptsas", new_disk("diag"))
+        + ["-kernel", f"{WORK}/bzImage", "-initrd", f"{WORK}/initramfs",
+           "-append", "monolith.live console=ttyS0 ignore_loglevel"]) as vm:
+    time.sleep(90)
+sys.exit(1)
+
 for firmware_name in ("bios", "uefi"):
     for kind_name in ("cd", "usb"):
         run(f"boot {firmware_name} {kind_name}", boot_medium, firmware_name, kind_name)
