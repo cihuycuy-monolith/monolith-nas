@@ -31,6 +31,22 @@ mkdir -p "$target/etc/systemd/system/getty.target.wants"
 ln -sf /usr/lib/systemd/system/getty@.service \
 	"$target/etc/systemd/system/getty.target.wants/getty@tty1.service"
 
+# Semua perintah yang dipakai installer, konsol, dan uji harus ada di sistem.
+missing=
+for cmd in agetty awk bash blkid blockdev dd dialog docker e2fsck efibootmgr findmnt grub-install \
+	head ip login lsblk mkfs.ext4 mkfs.vfat mkpasswd mountpoint sed seq sgdisk sha256sum stty \
+	udevadm wc wipefs; do
+	found=
+	for dir in usr/bin usr/sbin; do
+		if [ -e "$target/$dir/$cmd" ] || [ -L "$target/$dir/$cmd" ]; then found=1; fi
+	done
+	[ -n "$found" ] || missing="$missing $cmd"
+done
+if [ -n "$missing" ]; then
+	echo "post-build: perintah tidak ada di sistem:$missing" >&2
+	exit 1
+fi
+
 # Initramfs: busybox, blkid, e2fsck, pustakanya, dan skrip /init.
 work=$BUILD_DIR/monolith-initramfs
 rm -rf "$work"
