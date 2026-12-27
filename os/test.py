@@ -181,7 +181,7 @@ def new_disk(name):
 
 
 CONTROLLERS = {"virtio-scsi": "virtio-scsi-pci", "mptsas": "mptsas1068", "pvscsi": "pvscsi",
-               "megasas": "megasas", "lsi": "lsi53c895a"}
+               "megasas": "megasas-gen2", "lsi": "lsi53c895a"}
 
 
 def drive(bus, disk, boot=False):
@@ -321,13 +321,14 @@ def self_test(name, args, second):
         assert not failed, f"uji mandiri gagal: {failed}"
         wanted = REQUIRED | ({"boot-kedua", "bertahan-etc", "bertahan-var", "bertahan-docker"} if second else {"boot-pertama"})
         assert wanted <= set(results), f"uji tidak lengkap: {sorted(wanted - set(results))}"
-        assert "Pilihan:" in text, "layar konsol tidak muncul di port serial"
+        vm.pos = 0  # layar konsol bisa tergambar sesudah uji mandiri selesai
+        vm.expect("Pilihan:", 60)
         vm.wait_exit(120)
 
 
 def disk_test(bus, card, try_uefi):
     disk = new_disk(bus)
-    append = "monolith.live console=ttyS0 quiet systemd.show_status=false monolith.autoinstall=auto monolith.test=1"
+    append = "monolith.live console=ttyS0 loglevel=6 systemd.show_status=false monolith.autoinstall=auto monolith.test=1"
     with VM(f"pasang-{bus}", medium("cd", bus, False) + drive(bus, disk)
             + ["-kernel", f"{WORK}/bzImage", "-initrd", f"{WORK}/initramfs", "-append", append]) as vm:
         result = vm.expect("MONOLITH-INSTALL-(OK|GAGAL)", 600).group(1)
