@@ -86,6 +86,9 @@ class VM:
         if self.proc.poll() is None:
             self.proc.kill()
         self.proc.wait()
+        if kind is not None:
+            for source in (self.text()[-3000:], open(f"{OUT}/{self.name}.qemu.log", "rb").read()[-1000:]):
+                print(f"--- {self.name}\n{source.decode(errors='replace')}", flush=True)
         with open(f"{OUT}/{self.name}.serial.log", "wb") as f:
             f.write(self.text())
 
@@ -160,10 +163,11 @@ def uefi(name):
             "-drive", f"if=pflash,format=raw,file={variables}"]
 
 
-def medium(kind, name):
+def medium(kind, name, boot=True):
+    """boot=False untuk boot kernel langsung: -kernel sudah memakai bootindex 0."""
     if kind == "cd":
         return ["-drive", f"file={ISO},if=none,id=cd,format=raw,media=cdrom,readonly=on",
-                "-device", "ide-cd,drive=cd,bus=ide.1,bootindex=0"]
+                "-device", "ide-cd,drive=cd,bus=ide.1" + (",bootindex=0" if boot else "")]
     stick = f"{WORK}/{name}.usb"
     shutil.copy(ISO, stick)
     return ["-device", "qemu-xhci", "-drive", f"file={stick},if=none,id=usb,format=raw",
@@ -260,7 +264,10 @@ def wizard():
         vm.send(PASSWORD + "\r", 2)
         vm.expect("Ulangi", 60)
         vm.send(PASSWORD + "\r", 2)
-        vm.expect("terpasang", 600)
+        if vm.expect("(terpasang|gagal)", 600).group(1) == b"gagal":
+            vm.send("G", 3)  # gulir catatan installer ke baris terakhir
+            time.sleep(3)
+            raise AssertionError("installer melaporkan gagal")
         vm.send("\r", 2)
         vm.wait_exit(180)
 
@@ -321,7 +328,7 @@ def self_test(name, args, second):
 def disk_test(bus, card, try_uefi):
     disk = new_disk(bus)
     append = "monolith.live console=ttyS0 quiet systemd.show_status=false monolith.autoinstall=auto monolith.test=1"
-    with VM(f"pasang-{bus}", medium("cd", bus) + drive(bus, disk)
+    with VM(f"pasang-{bus}", medium("cd", bus, False) + drive(bus, disk)
             + ["-kernel", f"{WORK}/bzImage", "-initrd", f"{WORK}/initramfs", "-append", append]) as vm:
         result = vm.expect("MONOLITH-INSTALL-(OK|GAGAL)", 600).group(1)
         assert result == b"OK", "installer melaporkan gagal"
