@@ -43,7 +43,7 @@ jobs:
         working-directory: frontend
         run: |
           mkdir -p ../shots
-          ../monolithd -data "$RUNNER_TEMP/data" -web dist -networkd "$RUNNER_TEMP" -http 127.0.0.1:3000 -https "" > ../server.log 2>&1 &
+          ../monolithd -data "$RUNNER_TEMP/data" -web dist -networkd "$RUNNER_TEMP" -http 3000 -https -1 > ../server.log 2>&1 &
           npm install --no-save --legacy-peer-deps playwright@1 2>&1 | tee ../pw.log | tail -3
           npx playwright install --with-deps chromium 2>&1 | tee -a ../pw.log | tail -3
           for i in $(seq 30); do curl -sf http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
