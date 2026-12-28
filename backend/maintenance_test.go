@@ -6,6 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,5 +62,33 @@ func TestWebPort(t *testing.T) {
 	}
 	if n, err := webPort(nil, 443); err != nil || n != 443 {
 		t.Fatal(n, err)
+	}
+}
+
+// Port yang baru saja ditinggalkan harus bisa langsung dipakai lagi.
+func TestPortsReusableImmediately(t *testing.T) {
+	free := func() int {
+		l, err := net.Listen("tcp", ":0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer l.Close()
+		return l.Addr().(*net.TCPAddr).Port
+	}
+	handler := http.NotFoundHandler()
+	w := &webServers{handlers: [2]http.Handler{handler, handler}}
+	defer w.close()
+	first, second := free(), free()
+	for range 20 {
+		for _, port := range []int{first, second, first} {
+			if err := w.apply(port, 0); err != nil {
+				t.Fatal(err)
+			}
+			res, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
+			if err != nil {
+				t.Fatal(err)
+			}
+			res.Body.Close()
+		}
 	}
 }

@@ -165,7 +165,10 @@ func (s *server) patchNetwork(w http.ResponseWriter, r *http.Request, req *reque
 			return fail(409, "That port is already used by another program or app.")
 		}
 		publishPorts(httpPort, httpsPort)
-		time.AfterFunc(4*time.Second, func() { openWebPorts(httpPort, httpsPort) })
+		time.AfterFunc(4*time.Second, func() {
+			a, b := s.currentPorts()
+			openWebPorts(a, b)
+		})
 	}
 	if err := s.store.update(func(db *database) error {
 		db.Settings["networkInterface"] = iface

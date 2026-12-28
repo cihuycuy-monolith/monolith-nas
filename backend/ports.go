@@ -71,8 +71,12 @@ func (w *webServers) apply(httpPort, httpsPort int) error {
 			srv.TLSConfig = w.tls.Clone()
 		}
 		if old := w.servers[i]; old != nil {
-			// Beri waktu agar jawaban yang sedang dikirim sampai.
-			time.AfterFunc(3*time.Second, func() { stopServer(old) })
+			// Port lama dilepas saat itu juga (bisa langsung dipakai lagi); jawaban
+			// yang sedang dikirim lewat server lama tetap diselesaikan.
+			closed, cancel := context.WithCancel(context.Background())
+			cancel()
+			old.Shutdown(closed)
+			go stopServer(old)
 		}
 		w.servers[i], w.ports[i] = srv, want[i]
 		secure := i == 1
