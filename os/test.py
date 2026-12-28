@@ -378,7 +378,7 @@ def wizard():
         shut_down(vm)
 
 
-REQUIRED = {"web", "firewall", "root-hanya-baca", "data", "folder-data", "versi", "konsol", "docker", "compose", "data-docker"}
+REQUIRED = {"web", "firewall", "machine-id", "root-hanya-baca", "data", "folder-data", "versi", "konsol", "docker", "compose", "data-docker"}
 
 
 def self_test(name, args, second):
@@ -392,7 +392,7 @@ def self_test(name, args, second):
         if units and units.group(1).strip():
             print(f"  catatan {name}: unit systemd gagal: {units.group(1).strip()}")
         assert not failed, f"uji mandiri gagal: {failed}"
-        wanted = REQUIRED | ({"boot-kedua", "bertahan-etc", "bertahan-var", "bertahan-docker"} if second else {"boot-pertama"})
+        wanted = REQUIRED | ({"boot-kedua", "bertahan-etc", "bertahan-var", "bertahan-docker", "bertahan-machine-id"} if second else {"boot-pertama"})
         assert wanted <= set(results), f"uji tidak lengkap: {sorted(wanted - set(results))}"
         vm.pos = 0  # layar konsol bisa tergambar sesudah uji mandiri selesai
         vm.expect("Pilihan:", 60)

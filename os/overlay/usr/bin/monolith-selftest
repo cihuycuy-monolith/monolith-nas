@@ -29,6 +29,7 @@ web_health() {
 	return 1
 }
 check web web_health
+check machine-id grep -Eq '^[0-9a-f]{32}$' /etc/machine-id
 check firewall sh -c 'nft list table inet monolith | grep -q "policy drop"'
 
 for i in $(seq 60); do
@@ -39,11 +40,13 @@ done
 if [ -f /DATA/AppData/.selftest ]; then
 	report "boot-kedua OK"
 	check bertahan-etc test -f /etc/monolith-selftest
+	check bertahan-machine-id cmp /etc/machine-id /var/lib/monolith-selftest-id
 	check bertahan-var test -f /var/lib/monolith-selftest
 	check bertahan-docker docker image inspect hello-world
 else
 	report "boot-pertama OK"
 	touch /DATA/AppData/.selftest /etc/monolith-selftest /var/lib/monolith-selftest
+	cp /etc/machine-id /var/lib/monolith-selftest-id
 fi
 
 docker_hello() {

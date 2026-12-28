@@ -3,3 +3,9 @@ Name=en* eth*
 
 [Network]
 DHCP=yes
+
+# Alamat tetap antar-restart: router mengenali perangkat dari MAC kartu jaringan
+# (bukan dari DUID), dan sewa alamat tidak dilepas saat mati atau restart.
+[DHCPv4]
+ClientIdentifier=mac
+SendRelease=no
