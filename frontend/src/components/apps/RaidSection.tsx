@@ -124,7 +124,7 @@ export const RaidSection: React.FC<{ inventory: StorageInventory; onChanged: (ne
                   <label className="block space-y-1">
                     <span>{text.fs}</span>
                     <select className={field} value={fsType} onChange={(e) => setFsType(e.target.value)}>
-                      {['ext4', 'btrfs', 'xfs'].map((f) => (
+                      {['ext4', 'btrfs', 'xfs'].filter((f) => inventory.capabilities.filesystems.find((c) => c.id === f)?.supported).map((f) => (
                         <option key={f} value={f}>{f}</option>
                       ))}
                     </select>
