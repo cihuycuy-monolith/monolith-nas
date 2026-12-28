@@ -1,4 +1,5 @@
-// Runs the preview server's UI in a headless browser and saves screenshots for review.
+// Menjalankan antarmuka asli melawan monolithd di peramban tanpa layar, menyimpan
+// tangkapan layar, dan gagal bila ada galat halaman atau jawaban server 5xx.
 import { chromium } from 'playwright';
 
 const base = 'http://127.0.0.1:3000';
@@ -7,36 +8,64 @@ const password = 'Uji-Monolith-2026!';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
 const errors = [];
+const failed = [];
 page.on('pageerror', (e) => errors.push(e.message));
-const shot = async (name) => { await page.waitForTimeout(800); await page.screenshot({ path: `${out}/${name}.png` }); };
+page.on('response', (r) => {
+  const path = new URL(r.url()).pathname;
+  if (path.startsWith('/api/') && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${path}`);
+});
+const shot = async (name) => { await page.waitForTimeout(1000); await page.screenshot({ path: `${out}/${name}.png` }); };
 
 await page.goto(base);
 await page.locator('button[type=submit]').waitFor();
 await shot('1-wizard');
 const status = await page.evaluate(async (pw) => {
+  const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'MONOLITH' };
   const r = await fetch('/api/auth/setup', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MONOLITH' },
+    method: 'POST', headers,
     body: JSON.stringify({ username: 'admin', password: pw, confirmPassword: pw }),
   });
-  return r.status;
+  const { csrfToken } = await r.json();
+  headers['X-CSRF-Token'] = csrfToken;
+  const post = (url, body) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+  await post('/api/files/create-text', { parentPath: 'Documents', name: 'catatan.txt', content: 'halo' });
+  await post('/api/users/create', { username: 'budi', displayName: 'Budi', password: pw });
+  const form = new FormData();
+  const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 200 });
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#c85'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#246'; g.fillRect(40, 40, 160, 100);
+  form.append('file', await new Promise((done) => canvas.toBlob(done, 'image/png')), 'foto.png');
+  const up = await fetch('/api/files/upload?scope=personal&path=Gallery', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, body: form });
+  return [r.status, up.status].join(',');
 }, password);
-if (status >= 300) throw new Error(`setup gagal: ${status}`);
-await page.reload();
-await page.getByTestId('desktop-dock').waitFor();
+if (status !== '201,201') throw new Error(`setup/unggah gagal: ${status}`);
+
+const open = async () => { await page.goto(base); await page.getByTestId('desktop-dock').waitFor(); };
+await open();
 await shot('2-desktop');
 await page.getByTestId('dock-launchpad').click();
 await shot('3-launcher');
-await page.keyboard.press('Escape');
-await page.reload();
-await page.getByTestId('dock-app-finder').click();
-await shot('4-file-manager');
-await page.getByTestId('dock-app-settings').click();
-await page.getByTestId('settings-nav-about').click();
-await page.getByTestId('about-monolith-card').waitFor();
-await shot('5-about');
+for (const app of ['finder', 'photos', 'videos', 'music', 'backup', 'activity', 'app_center', 'trash', 'settings']) {
+  await open();
+  await page.getByTestId(`dock-app-${app}`).click();
+  await shot(`4-${app}`);
+}
+for (const section of ['appearance', 'users', 'storage', 'network', 'update', 'system', 'about']) {
+  const nav = page.getByTestId(`settings-nav-${section}`);
+  if (await nav.count()) { await nav.click(); await shot(`5-settings-${section}`); }
+}
 const about = await page.getByTestId('about-monolith-card').innerText();
+
+// Keluar lalu masuk lagi lewat formulir sungguhan.
+await page.context().clearCookies();
+await page.goto(base);
+await page.locator('input[type=password]').fill(password);
+await page.locator('input:not([type=password])').first().fill('admin');
+await page.locator('button[type=submit]').click();
+await page.getByTestId('desktop-dock').waitFor();
 await browser.close();
+console.log('Jawaban API >= 400:', JSON.stringify([...new Set(failed)]));
 if (!about.includes('MonolithOS Granite') || !about.includes('1.2.3')) throw new Error(`About salah: ${about}`);
 if (errors.length) throw new Error(errors.join('\n'));
+if (failed.some((f) => f.startsWith('5') || f.startsWith('404'))) throw new Error('ada API yang belum ditangani');
 console.log('OK');

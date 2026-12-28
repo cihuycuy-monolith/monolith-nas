@@ -1,0 +1,719 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"io/fs"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unicode"
+)
+
+type fileEntry struct {
+	Name       string `json:"name"`
+	RelPath    string `json:"relPath"`
+	Scope      string `json:"scope"`
+	IsDir      bool   `json:"isDir"`
+	Permanent  bool   `json:"isPermanent"`
+	Size       int64  `json:"sizeBytes"`
+	Mime       string `json:"mimeType"`
+	Category   string `json:"category"`
+	Modified   string `json:"modifiedAt"`
+	Created    string `json:"createdAt"`
+	OwnerID    string `json:"ownerUserId,omitempty"`
+	OwnerName  string `json:"ownerDisplayName,omitempty"`
+	Extension  string `json:"extension"`
+	ParentPath string `json:"parentRelPath,omitempty"`
+	Virtual    string `json:"virtualPath,omitempty"`
+}
+
+var mimeTypes = map[string]string{
+	".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif",
+	".svg": "image/svg+xml", ".bmp": "image/bmp", ".avif": "image/avif",
+	".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".m4v": "video/mp4",
+	".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac", ".m4a": "audio/mp4", ".aac": "audio/aac",
+	".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
+	".json": "application/json", ".csv": "text/csv; charset=utf-8", ".log": "text/plain; charset=utf-8",
+	".zip": "application/zip", ".tar": "application/x-tar", ".gz": "application/gzip",
+}
+
+func mimeOf(name string) string {
+	if m, ok := mimeTypes[strings.ToLower(filepath.Ext(name))]; ok {
+		return m
+	}
+	return "application/octet-stream"
+}
+
+func category(name string, isDir bool) string {
+	if isDir {
+		return "folder"
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	switch {
+	case strings.HasPrefix(mimeTypes[ext], "image/"):
+		return "image"
+	case strings.HasPrefix(mimeTypes[ext], "video/"):
+		return "video"
+	case strings.HasPrefix(mimeTypes[ext], "audio/"):
+		return "audio"
+	case slices.Contains([]string{".pdf", ".txt", ".md", ".json", ".csv", ".log", ".doc", ".docx"}, ext):
+		return "document"
+	case slices.Contains([]string{".zip", ".tar", ".gz", ".7z", ".rar"}, ext):
+		return "archive"
+	}
+	return "other"
+}
+
+func entry(info fs.FileInfo, rel string) fileEntry {
+	name := path.Base(rel)
+	e := fileEntry{Name: name, RelPath: rel, Scope: "personal", IsDir: info.IsDir(), Mime: "inode/directory",
+		Category: category(name, info.IsDir()), Modified: stamp(info.ModTime()), Created: stamp(info.ModTime())}
+	if !info.IsDir() {
+		e.Size, e.Mime = info.Size(), mimeOf(name)
+		e.Extension = strings.ToLower(strings.TrimPrefix(filepath.Ext(name), "."))
+	}
+	return e
+}
+
+// naturalLess membandingkan nama tanpa membedakan huruf besar, angka sebagai angka.
+func naturalCompare(a, b string) int {
+	x, y := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
+	i, j := 0, 0
+	for i < len(x) && j < len(y) {
+		if unicode.IsDigit(x[i]) && unicode.IsDigit(y[j]) {
+			m, n := i, j
+			for m < len(x) && unicode.IsDigit(x[m]) {
+				m++
+			}
+			for n < len(y) && unicode.IsDigit(y[n]) {
+				n++
+			}
+			p, q := strings.TrimLeft(string(x[i:m]), "0"), strings.TrimLeft(string(y[j:n]), "0")
+			if len(p) != len(q) {
+				return len(p) - len(q)
+			}
+			if c := strings.Compare(p, q); c != 0 {
+				return c
+			}
+			i, j = m, n
+			continue
+		}
+		if x[i] != y[j] {
+			return int(x[i]) - int(y[j])
+		}
+		i++
+		j++
+	}
+	return (len(x) - i) - (len(y) - j)
+}
+
+var errStop = errors.New("cukup")
+
+// walk mengunjungi isi root tanpa mengikuti symlink, melewati nama tersembunyi.
+func (s *server) walk(root string, limit int, visit func(info fs.FileInfo, rel string)) {
+	seen := 0
+	filepath.WalkDir(root, func(full string, d fs.DirEntry, err error) error {
+		if err != nil || full == root {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, full)
+		rel = filepath.ToSlash(rel)
+		skip := strings.HasPrefix(d.Name(), ".") || (root == s.data && slices.Contains(reservedFolders, rel))
+		if skip || d.Type()&fs.ModeSymlink != 0 {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if seen++; seen > limit {
+			return errStop
+		}
+		if info, err := d.Info(); err == nil {
+			visit(info, rel)
+		}
+		return nil
+	})
+}
+
+func copyTree(src, dst string) error {
+	return filepath.WalkDir(src, func(full string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, full)
+		target := filepath.Join(dst, rel)
+		switch {
+		case d.IsDir():
+			return os.MkdirAll(target, 0o755)
+		case !d.Type().IsRegular():
+			return nil // symlink dan berkas khusus tidak disalin
+		}
+		in, err := os.OpenFile(full, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+		info, err := in.Stat()
+		if err != nil {
+			return err
+		}
+		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
+		if err != nil {
+			return err
+		}
+		_, copyErr := io.Copy(out, in)
+		if err := errors.Join(copyErr, out.Close()); err != nil {
+			os.Remove(target)
+			return err
+		}
+		return os.Chtimes(target, time.Now(), info.ModTime())
+	})
+}
+
+func move(src, dst string) error {
+	err := os.Rename(src, dst)
+	if !errors.Is(err, syscall.EXDEV) {
+		return err
+	}
+	if err := copyTree(src, dst); err != nil {
+		return err
+	}
+	return os.RemoveAll(src)
+}
+
+func sendFile(w http.ResponseWriter, r *http.Request, full, contentType, disposition string) error {
+	file, err := os.OpenFile(full, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fail(400, "Cannot download a directory.")
+	}
+	w.Header().Set("Content-Type", contentType)
+	if disposition != "" {
+		w.Header().Set("Content-Disposition", disposition+"; filename*=UTF-8''"+url.PathEscape(filepath.Base(full)))
+		// Berkas unggahan tidak boleh menjalankan skrip di asal antarmuka.
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'")
+	}
+	http.ServeContent(w, r, "", info.ModTime(), file)
+	return nil
+}
+
+type itemsInput struct {
+	Scope, ParentPath, Name, Content, RelPath, NewName, Mode string
+	SrcScope, DestScope, DestPath, ID                        string
+	Items, Dirs                                              []string
+}
+
+// body membaca JSON lalu menyiapkan folder dasar milik pengguna.
+func (s *server) body(w http.ResponseWriter, r *http.Request, req *request, in *itemsInput) (string, error) {
+	if err := readBody(w, r, in); err != nil {
+		return "", err
+	}
+	return s.scopeBase(req.user, in.Scope)
+}
+
+func (s *server) fileRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/files/disks", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		writeJSON(w, 200, obj{"disks": []any{}})
+		return nil
+	}))
+
+	mux.HandleFunc("GET /api/files/list", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		q := r.URL.Query()
+		base, err := s.scopeBase(req.user, q.Get("scope"))
+		if err != nil {
+			return err
+		}
+		dir, err := s.resolve(base, q.Get("path"))
+		if err != nil {
+			return err
+		}
+		dirents, err := os.ReadDir(dir)
+		if err != nil {
+			return fail(404, "Directory does not exist.")
+		}
+		parent := cleanRel(q.Get("path"))
+		filter, search := q.Get("filter"), strings.ToLower(q.Get("search"))
+		wanted := map[string]string{"folders": "folder", "images": "image", "videos": "video", "audio": "audio", "documents": "document"}[filter]
+		items := []fileEntry{}
+		for _, d := range dirents {
+			rel := path.Join(parent, d.Name())
+			if strings.HasPrefix(d.Name(), ".") || d.Type()&fs.ModeSymlink != 0 || (base == s.data && slices.Contains(reservedFolders, rel)) {
+				continue
+			}
+			info, err := d.Info()
+			if err != nil || !(info.IsDir() || info.Mode().IsRegular()) {
+				continue
+			}
+			e := entry(info, rel)
+			e.Permanent = e.IsDir && permanent(req.user, rel)
+			if (search != "" && !strings.Contains(strings.ToLower(e.Name), search)) || (wanted != "" && e.Category != wanted) {
+				continue
+			}
+			items = append(items, e)
+		}
+		sortBy, direction := q.Get("sortBy"), 1
+		if q.Get("sortDir") == "desc" {
+			direction = -1
+		}
+		slices.SortStableFunc(items, func(a, b fileEntry) int {
+			if a.IsDir != b.IsDir {
+				if a.IsDir {
+					return -1
+				}
+				return 1
+			}
+			c := 0
+			switch sortBy {
+			case "size":
+				c = int(max(-1, min(1, a.Size-b.Size)))
+			case "modified":
+				c = strings.Compare(a.Modified, b.Modified)
+			case "type":
+				c = strings.Compare(a.Category, b.Category)
+			}
+			if c == 0 {
+				c = naturalCompare(a.Name, b.Name)
+			}
+			return c * direction
+		})
+		total := len(items)
+		offset, _ := strconv.Atoi(q.Get("offset"))
+		limit, _ := strconv.Atoi(q.Get("limit"))
+		if limit <= 0 {
+			limit = 200
+		}
+		offset = min(max(offset, 0), total)
+		items = items[offset:min(total, offset+min(limit, 500))]
+		writeJSON(w, 200, obj{"items": items, "total": total, "currentPath": parent})
+		return nil
+	}))
+
+	mux.HandleFunc("GET /api/files/media", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		wanted := r.URL.Query().Get("category")
+		base, err := s.scopeBase(req.user, "personal")
+		if err != nil {
+			return err
+		}
+		items := []fileEntry{}
+		scan := func(root, ownerID, ownerName string, skipUsers bool) {
+			s.walk(root, 20000, func(info fs.FileInfo, rel string) {
+				cat := category(rel, info.IsDir())
+				if info.IsDir() || (cat != "image" && cat != "video" && cat != "audio") || len(items) >= 2500 ||
+					(wanted != "" && wanted != "all" && cat != wanted) || (skipUsers && (strings.HasPrefix(rel, "Users/") || strings.HasPrefix(rel, "AppData/"))) {
+					return
+				}
+				e := entry(info, rel)
+				e.OwnerID, e.OwnerName = ownerID, ownerName
+				items = append(items, e)
+			})
+		}
+		isAdmin := req.user.Role == roleAdmin
+		scan(base, "", "", isAdmin)
+		if isAdmin {
+			var others []user
+			s.store.view(func(db *database) {
+				for _, u := range db.Users {
+					if u.Role == roleStandard && !u.Disabled {
+						others = append(others, *u)
+					}
+				}
+			})
+			for _, u := range others {
+				if home, err := s.scopeBase(u, "personal"); err == nil {
+					scan(home, u.ID, u.DisplayName, false)
+				}
+			}
+		}
+		slices.SortStableFunc(items, func(a, b fileEntry) int { return strings.Compare(b.Modified, a.Modified) })
+		writeJSON(w, 200, obj{"items": items[:min(len(items), 800)]})
+		return nil
+	}))
+
+	mux.HandleFunc("GET /api/files/search", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		query := strings.TrimSpace(r.URL.Query().Get("q"))
+		items := []fileEntry{}
+		if query != "" {
+			base, err := s.scopeBase(req.user, "personal")
+			if err != nil {
+				return err
+			}
+			needle := strings.ToLower(query)
+			s.walk(base, 20000, func(info fs.FileInfo, rel string) {
+				if len(items) < 500 && strings.Contains(strings.ToLower(rel), needle) {
+					e := entry(info, rel)
+					if parent := path.Dir(rel); parent != "." {
+						e.ParentPath = parent
+					}
+					e.Virtual = "/home/" + rel
+					items = append(items, e)
+				}
+			})
+			rank := func(e fileEntry) int {
+				name := strings.ToLower(e.Name)
+				switch {
+				case name == needle:
+					return 0
+				case strings.HasPrefix(name, needle):
+					return 1
+				case strings.Contains(name, needle):
+					return 2
+				}
+				return 3
+			}
+			slices.SortStableFunc(items, func(a, b fileEntry) int {
+				if c := rank(a) - rank(b); c != 0 {
+					return c
+				}
+				return len(a.Name) - len(b.Name)
+			})
+			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+			if limit <= 0 {
+				limit = 40
+			}
+			items = items[:min(len(items), min(limit, 60))]
+		}
+		writeJSON(w, 200, obj{"query": query, "items": items})
+		return nil
+	}))
+
+	mux.HandleFunc("GET /api/files/properties", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		q := r.URL.Query()
+		base, err := s.scopeBase(req.user, q.Get("scope"))
+		if err != nil {
+			return err
+		}
+		full, err := s.resolve(base, q.Get("path"))
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(full)
+		if err != nil {
+			return err
+		}
+		e := entry(info, cleanRel(q.Get("path")))
+		if e.IsDir {
+			e.Size, e.Permanent = dirSize(full), permanent(req.user, e.RelPath)
+		}
+		writeJSON(w, 200, e)
+		return nil
+	}))
+
+	mux.HandleFunc("GET /api/files/download", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		q := r.URL.Query()
+		owner := req.user
+		if id := q.Get("ownerUserId"); id != "" && id != req.user.ID {
+			if req.user.Role != roleAdmin {
+				return fail(403, "Access denied.")
+			}
+			found := false
+			s.store.view(func(db *database) {
+				if u := db.userByID(id); u != nil {
+					owner, found = *u, true
+				}
+			})
+			if !found {
+				return fail(404, "Owner account not found.")
+			}
+		}
+		base, err := s.scopeBase(owner, q.Get("scope"))
+		if err != nil {
+			return err
+		}
+		if cleanRel(q.Get("path")) == "" {
+			return fail(400, "File path is required.")
+		}
+		full, err := s.resolve(base, q.Get("path"))
+		if err != nil {
+			return err
+		}
+		contentType, disposition := mimeOf(full), "inline"
+		if q.Get("download") == "1" {
+			disposition = "attachment"
+			s.record(req, "file.download", filepath.Base(full), cleanRel(q.Get("path")))
+		} else if contentType == "image/svg+xml" {
+			contentType, disposition = "text/plain; charset=utf-8", "attachment"
+		}
+		return sendFile(w, r, full, contentType, disposition)
+	}))
+
+	mux.HandleFunc("POST /api/files/ensure-dirs", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		var in itemsInput
+		base, err := s.body(w, r, req, &in)
+		if err != nil {
+			return err
+		}
+		created, failed := []string{}, []obj{}
+		for _, raw := range in.Dirs {
+			rel, err := cleanUploadPath(raw)
+			if err == nil {
+				var full string
+				if full, err = s.resolve(base, path.Join(cleanRel(in.ParentPath), rel)); err == nil {
+					err = os.MkdirAll(full, 0o755)
+				}
+			}
+			if err != nil {
+				failed = append(failed, obj{"path": raw, "reason": "Cannot create this folder."})
+				continue
+			}
+			created = append(created, rel)
+		}
+		writeJSON(w, 200, obj{"ok": true, "created": created, "failed": failed})
+		return nil
+	}))
+
+	mux.HandleFunc("POST /api/files/upload", s.authed(s.upload))
+
+	mux.HandleFunc("POST /api/files/folder", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		return s.create(w, r, req, "folder.create", func(full string, _ itemsInput) error { return os.Mkdir(full, 0o755) })
+	}))
+	mux.HandleFunc("POST /api/files/create-text", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		return s.create(w, r, req, "file.create", func(full string, in itemsInput) error {
+			if err := s.room(req.user, int64(len(in.Content))); err != nil {
+				return err
+			}
+			file, err := os.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+			if err != nil {
+				return err
+			}
+			_, writeErr := file.WriteString(in.Content)
+			return errors.Join(writeErr, file.Close())
+		})
+	}))
+
+	mux.HandleFunc("POST /api/files/rename", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		var in itemsInput
+		base, err := s.body(w, r, req, &in)
+		if err != nil {
+			return err
+		}
+		if permanent(req.user, in.RelPath) {
+			return fail(403, "Built-in folders cannot be renamed.")
+		}
+		name, err := cleanName(in.NewName)
+		if err != nil {
+			return err
+		}
+		src, err := s.resolve(base, in.RelPath)
+		if err != nil {
+			return err
+		}
+		dst, err := s.resolve(base, path.Join(path.Dir(cleanRel(in.RelPath)), name))
+		if err != nil {
+			return err
+		}
+		if _, err := os.Lstat(dst); err == nil {
+			return fail(409, "An item with the new name already exists.")
+		}
+		if err := os.Rename(src, dst); err != nil {
+			return err
+		}
+		s.record(req, "file.rename", filepath.Base(src)+" -> "+name, cleanRel(in.RelPath))
+		writeJSON(w, 200, obj{"ok": true, "newName": name})
+		return nil
+	}))
+
+	mux.HandleFunc("POST /api/files/transfer", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		var in itemsInput
+		if err := readBody(w, r, &in); err != nil {
+			return err
+		}
+		if len(in.Items) == 0 {
+			return fail(400, "No items selected.")
+		}
+		srcBase, err := s.scopeBase(req.user, in.SrcScope)
+		if err != nil {
+			return err
+		}
+		destBase, err := s.scopeBase(req.user, in.DestScope)
+		if err != nil {
+			return err
+		}
+		destDir, err := s.resolve(destBase, in.DestPath)
+		if err != nil {
+			return err
+		}
+		if info, err := os.Stat(destDir); err != nil || !info.IsDir() {
+			return fail(400, "Destination directory does not exist.")
+		}
+		moving := in.Mode == "move"
+		for _, rel := range in.Items {
+			if cleanRel(rel) == "" || (moving && permanent(req.user, rel)) {
+				return fail(403, "Built-in folders cannot be moved.")
+			}
+			src, err := s.resolve(srcBase, rel)
+			if err != nil {
+				return err
+			}
+			info, err := os.Lstat(src)
+			if err != nil {
+				continue
+			}
+			if info.IsDir() && within(src, destDir) {
+				return fail(400, "Cannot "+in.Mode+" a folder inside itself.")
+			}
+			name := filepath.Base(src)
+			dst := unique(filepath.Join(destDir, name))
+			if moving {
+				err = move(src, dst)
+			} else {
+				size := info.Size()
+				if info.IsDir() {
+					size = dirSize(src)
+				}
+				if err = s.room(req.user, size); err == nil {
+					err = copyTree(src, dst)
+				}
+			}
+			if err != nil {
+				return err
+			}
+			s.record(req, map[bool]string{true: "file.move", false: "file.copy"}[moving], name, "to "+cleanRel(in.DestPath))
+		}
+		writeJSON(w, 200, obj{"ok": true})
+		return nil
+	}))
+
+	s.trashRoutes(mux)
+}
+
+func (s *server) create(w http.ResponseWriter, r *http.Request, req *request, action string, make func(string, itemsInput) error) error {
+	var in itemsInput
+	base, err := s.body(w, r, req, &in)
+	if err != nil {
+		return err
+	}
+	name, err := cleanName(in.Name)
+	if err != nil {
+		return err
+	}
+	full, err := s.resolve(base, path.Join(cleanRel(in.ParentPath), name))
+	if err != nil {
+		return err
+	}
+	if _, err := os.Lstat(full); err == nil {
+		return fail(409, "A file or folder with that name already exists.")
+	}
+	if err := make(full, in); err != nil {
+		return err
+	}
+	s.record(req, action, name, cleanRel(in.ParentPath))
+	writeJSON(w, 201, obj{"ok": true, "name": name})
+	return nil
+}
+
+// upload menulis unggahan langsung ke disk; berkas baru muncul setelah utuh.
+func (s *server) upload(w http.ResponseWriter, r *http.Request, req *request) error {
+	q := r.URL.Query()
+	base, err := s.scopeBase(req.user, q.Get("scope"))
+	if err != nil {
+		return err
+	}
+	target, err := s.resolve(base, q.Get("path"))
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(target); err != nil || !info.IsDir() {
+		return fail(404, "Destination directory does not exist.")
+	}
+	if err := s.room(req.user, max(0, r.ContentLength-4096)); err != nil {
+		return err
+	}
+	reader, err := r.MultipartReader()
+	if err != nil {
+		return fail(400, "Invalid upload.")
+	}
+	tempDir := filepath.Join(s.state, "uploads")
+	if err := os.MkdirAll(tempDir, 0o700); err != nil {
+		return err
+	}
+	uploaded, warning := []obj{}, error(nil)
+	relative, modified := q.Get("relativePath"), ""
+	for {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return fail(400, "Upload stream interrupted.")
+		}
+		if part.FileName() == "" {
+			value, _ := io.ReadAll(io.LimitReader(part, 4096))
+			switch part.FormName() {
+			case "relativePath":
+				relative = string(value)
+			case "lastModified":
+				modified = string(value)
+			}
+			continue
+		}
+		name := relative
+		if name == "" {
+			name = filepath.Base(part.FileName())
+		}
+		size, final, err := s.receive(req.user, base, q.Get("path"), name, tempDir, part)
+		relative = ""
+		if err != nil {
+			warning = err
+			continue
+		}
+		if ms, err := strconv.ParseInt(modified, 10, 64); err == nil && ms > 0 && ms < time.Now().Add(24*time.Hour).UnixMilli() {
+			os.Chtimes(final, time.Now(), time.UnixMilli(ms))
+		}
+		modified = ""
+		uploaded = append(uploaded, obj{"name": filepath.Base(final), "relPath": path.Join(cleanRel(q.Get("path")), name), "sizeBytes": size})
+		s.record(req, "file.upload", filepath.Base(final), strconv.FormatInt(size, 10)+" bytes")
+	}
+	if len(uploaded) == 0 && warning != nil {
+		return warning
+	}
+	out := obj{"uploaded": uploaded, "warning": nil}
+	if warning != nil {
+		out["warning"] = "Some files could not be saved."
+	}
+	writeJSON(w, 201, out)
+	return nil
+}
+
+func (s *server) receive(u user, base, parent, name, tempDir string, src io.Reader) (int64, string, error) {
+	rel, err := cleanUploadPath(name)
+	if err != nil {
+		return 0, "", err
+	}
+	temp, err := os.CreateTemp(tempDir, "*.part")
+	if err != nil {
+		return 0, "", err
+	}
+	defer os.Remove(temp.Name())
+	size, copyErr := io.Copy(temp, src)
+	if err := errors.Join(copyErr, temp.Chmod(0o644), temp.Close()); err != nil {
+		return 0, "", err
+	}
+	// Berkas sementara sudah memakai ruang disk; yang tersisa diperiksa hanya kuota.
+	if u.Role != roleAdmin && u.QuotaBytes > 0 && dirSize(base)+size > u.QuotaBytes {
+		return 0, "", fail(507, "Personal storage quota exceeded.")
+	}
+	full, err := s.resolve(base, path.Join(cleanRel(parent), rel))
+	if err != nil {
+		return 0, "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return 0, "", err
+	}
+	full = unique(full)
+	return size, full, move(temp.Name(), full)
+}

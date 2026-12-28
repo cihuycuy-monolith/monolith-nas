@@ -1,7 +1,7 @@
 name: frontend
 on:
   push:
-    paths: ['frontend/**', '.github/workflows/frontend.yml']
+    paths: ['frontend/**', 'backend/**', '.github/workflows/frontend.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,18 +23,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Uji backend
+        working-directory: backend
+        run: |
+          go vet ./... 2>&1 | tee ../vet.log
+          go test -race ./... 2>&1 | tee ../gotest.log
+          CGO_ENABLED=0 go build -o ../monolithd .
       - name: Build antarmuka
         working-directory: frontend
         run: |
-          npm install --legacy-peer-deps 2>&1 | tee ../install.log | tail -5
+          npm ci --legacy-peer-deps 2>&1 | tee ../install.log | tail -5
           npm run lint 2>&1 | tee ../lint.log
           npm run build 2>&1 | tee ../build.log
       - name: Tangkapan layar
         working-directory: frontend
         run: |
           mkdir -p ../shots
-          MONOLITH_STORAGE_ROOT=$RUNNER_TEMP/storage MONOLITH_DB_PATH=$RUNNER_TEMP/db/m.db NODE_ENV=production \
-            npx tsx server.ts > ../server.log 2>&1 &
+          ../monolithd -data "$RUNNER_TEMP/data" -web dist -networkd "$RUNNER_TEMP" -http 127.0.0.1:3000 -https "" > ../server.log 2>&1 &
           npm install --no-save --legacy-peer-deps playwright@1 2>&1 | tee ../pw.log | tail -3
           npx playwright install --with-deps chromium 2>&1 | tee -a ../pw.log | tail -3
           for i in $(seq 30); do curl -sf http://127.0.0.1:3000/api/health >/dev/null && break; sleep 1; done
