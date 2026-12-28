@@ -1,7 +1,7 @@
 name: os
 on:
   push:
-    paths: ['os/**', '.github/workflows/os.yml']
+    paths: ['os/**', 'backend/**', 'frontend/src/**', 'frontend/public/**', 'frontend/package.json', 'frontend/index.html', 'frontend/vite.config.ts', '.github/workflows/os.yml']
   workflow_dispatch:
 concurrency:
   group: os-${{ github.ref }}
@@ -38,7 +38,19 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: images
-          key: iso-${{ env.BR_VERSION }}-${{ hashFiles('os/configs/**', 'os/board/**', 'os/overlay/**', 'os/external.*', 'os/Config.in') }}
+          key: iso-${{ env.BR_VERSION }}-${{ hashFiles('os/configs/**', 'os/board/**', 'os/overlay/**', 'os/external.*', 'os/Config.in', 'os/build-app.sh', 'backend/**', 'frontend/src/**', 'frontend/public/**', 'frontend/*.json', 'frontend/index.html', 'frontend/vite.config.ts') }}
+      - uses: actions/setup-node@v4
+        if: steps.iso.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        if: steps.iso.outputs.cache-hit != 'true'
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Bangun antarmuka web dan monolithd
+        if: steps.iso.outputs.cache-hit != 'true'
+        run: sh os/build-app.sh
       - name: Ambil cache build
         if: steps.iso.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v4
@@ -107,7 +119,7 @@ jobs:
           (cd images && sha256sum monolithos-*.iso > SHA256SUMS)
           gh release create "os-alpha-${{ github.run_number }}" images/monolithos-*.iso images/SHA256SUMS \
             --prerelease --target "$GITHUB_SHA" --title "MonolithOS Granite (os-alpha-${{ github.run_number }})" \
-            --notes "ISO instalasi x86-64 (BIOS dan UEFI). Tulis ke USB dengan balenaEtcher atau Rufus mode DD, atau pasang sebagai CD di VM. Instalasi menghapus seluruh disk tujuan (minimal 16 GB). Matikan Secure Boot. Antarmuka web belum termasuk. Lolos uji instalasi di QEMU; belum diuji di perangkat fisik."
+            --notes "ISO instalasi x86-64 (BIOS dan UEFI). Tulis ke USB dengan balenaEtcher atau Rufus mode DD, atau pasang sebagai CD di VM. Instalasi menghapus seluruh disk tujuan (minimal 16 GB). Matikan Secure Boot. Sesudah boot, buka https://IP-perangkat di browser (peringatan sertifikat buatan sendiri itu wajar). App Center belum termasuk. Lolos uji instalasi di QEMU; belum diuji di perangkat fisik."
       - name: Simpan log ke cabang ci-os
         if: always()
         env:

@@ -1,0 +1,14 @@
+[Unit]
+Description=MonolithOS web service
+ConditionKernelCommandLine=!monolith.live
+ConditionPathIsMountPoint=/DATA
+After=local-fs.target monolith-firewall.service
+
+[Service]
+ExecStart=/usr/bin/monolithd
+Restart=always
+RestartSec=3
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

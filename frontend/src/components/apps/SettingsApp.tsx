@@ -1134,16 +1134,6 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 </span>
               </div>
 
-              <div className="p-3.5 flex items-start justify-between gap-4">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{t('settings.updateFormatShTitle')}</p>
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{t('settings.updateFormatShDesc')}</p>
-                </div>
-                <span className="shrink-0 rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 px-2 py-0.5 text-[11px] font-medium">
-                  {t('settings.statusInitialOnly')}
-                </span>
-              </div>
-
               {sysInfo && (
                 <div className="p-3.5 flex items-center justify-between gap-4">
                   <span className="text-neutral-500">{t('settings.hostPowerHelper')}</span>

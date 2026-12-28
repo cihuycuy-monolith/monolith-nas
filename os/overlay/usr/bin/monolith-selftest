@@ -20,6 +20,17 @@ check folder-data sh -c 'for d in AppData Documents Downloads Gallery Media Back
 check versi grep -q "PRETTY_NAME=\"MonolithOS Granite v$version\"" /etc/os-release
 check konsol systemctl is-active getty@tty1.service
 
+web_health() {
+	for try in $(seq 30); do
+		wget -qO- http://127.0.0.1/api/health | grep -q '"status":"ok"' && return 0
+		sleep 1
+	done
+	journalctl -u monolithd --no-pager | tail -n 20
+	return 1
+}
+check web web_health
+check firewall sh -c 'nft list table inet monolith | grep -q "policy drop"'
+
 for i in $(seq 60); do
 	docker info >/dev/null 2>&1 && break
 	sleep 2

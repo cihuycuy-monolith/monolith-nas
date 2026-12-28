@@ -26,6 +26,15 @@ ln -s ../usr/lib/os-release "$target/etc/os-release"
 install -D -m 644 "$target/etc/systemd/network/80-wired.network" \
 	"$target/usr/share/monolithos/80-wired.network"
 
+# Layanan web dan antarmukanya dibangun lebih dulu ke os/app (lihat build-app.sh).
+app=$board/../../app
+[ -x "$app/usr/bin/monolithd" ] && [ -f "$app/usr/share/monolithos/web/index.html" ] || {
+	echo "post-build: os/app belum dibangun; jalankan os/build-app.sh" >&2
+	exit 1
+}
+rm -rf "$target/usr/share/monolithos/web"
+cp -R "$app/." "$target/"
+
 # Buildroot tidak menyalakan getty di tty1; layar konsol MonolithOS memerlukannya.
 mkdir -p "$target/etc/systemd/system/getty.target.wants"
 ln -sf /usr/lib/systemd/system/getty@.service \
@@ -34,7 +43,7 @@ ln -sf /usr/lib/systemd/system/getty@.service \
 # Semua perintah yang dipakai installer, konsol, dan uji harus ada di sistem.
 missing=
 for cmd in agetty awk bash blkid blockdev dd dialog docker e2fsck efibootmgr findmnt grub-install \
-	head ip login lsblk mkfs.ext4 mkfs.vfat mkpasswd mountpoint sed seq sgdisk sha256sum stty \
+	head ip login lsblk mkfs.ext4 mkfs.vfat mkpasswd mountpoint nft sed seq sgdisk sha256sum stty \
 	udevadm wc wipefs; do
 	found=
 	for dir in usr/bin usr/sbin; do

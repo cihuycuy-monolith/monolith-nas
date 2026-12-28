@@ -34,11 +34,17 @@ ART
 		echo "  Data (/DATA)   : TIDAK TERPASANG"
 	fi
 	echo
-	echo "  Antarmuka web belum ada di versi ini."
+	if [ -n "$ips" ]; then
+		echo "  Buka di browser: https://$(echo "$ips" | awk 'NR == 1 { print $1 }')"
+	fi
+	if ! systemctl is-active -q monolithd; then
+		echo "  Layanan web    : TIDAK BERJALAN"
+	fi
 	echo
 	echo "  [1] Segarkan            [4] Shell"
 	echo "  [2] Jaringan ke DHCP    [5] Restart"
 	echo "  [3] Atur sandi root     [6] Matikan"
+	echo "  [7] Reset sandi web"
 }
 
 confirm() {
@@ -80,6 +86,22 @@ new_password() {
 	fi
 }
 
+reset_web_password() {
+	local name=
+	printf '\n  Nama pengguna web: '
+	read -r -t 60 name
+	if [ -z "$name" ]; then
+		return
+	fi
+	confirm "Buat sandi sementara untuk $name?" || return
+	# Layanan dihentikan dulu karena menyimpan data akun di memori.
+	systemctl stop monolithd
+	monolithd -reset-password="$name" 2>&1 | sed 's/^/  /'
+	systemctl start monolithd
+	printf '\n  Catat sandinya, lalu tekan Enter. '
+	read -r -t 300
+}
+
 open_shell() {
 	if grep -Eq '^root:[*!]?:|^root:!' /etc/shadow; then
 		pause "Sandi root belum dibuat. Pilih 3 lebih dulu."
@@ -112,6 +134,10 @@ while :; do
 			;;
 		4)
 			open_shell
+			last=
+			;;
+		7)
+			reset_web_password
 			last=
 			;;
 		5) confirm "Restart sekarang?" && systemctl reboot && sleep 60 || last= ;;

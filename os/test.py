@@ -11,16 +11,20 @@ Pemakaian: test.py FOLDER_IMAGES FOLDER_HASIL
 Semua uji dijalankan walau ada yang gagal; ringkasannya di hasil.txt.
 """
 import glob
+import http.cookiejar
 import json
 import os
 import re
 import shutil
 import socket
+import ssl
 import struct
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import zlib
 
 IMAGES, OUT = sys.argv[1], os.path.abspath(sys.argv[2])
@@ -207,8 +211,73 @@ def controller(bus, disk):
                    "scsi-hd,drive=d0,bus=hba.0" + (",wwn=0x5000c50012345678" if bus == "mptsas" else "")]
 
 
-def nic(model):
-    return ["-netdev", "user,id=n0", "-device", f"{model},netdev=n0,romfile="]
+def nic(model, forward=""):
+    return ["-netdev", "user,id=n0" + forward, "-device", f"{model},netdev=n0,romfile="]
+
+
+WEB = ",hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18443-:443"
+
+
+class Browser:
+    """Pemakai dari luar VM: memeriksa antarmuka web menembus firewall."""
+
+    def __init__(self):
+        context = ssl._create_unverified_context()  # sertifikat buatan sendiri
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=context),
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), NoRedirect())
+        self.csrf = ""
+
+    def request(self, url, body=None):
+        headers = {"X-Requested-With": "MONOLITH", "X-CSRF-Token": self.csrf}
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        try:
+            with self.opener.open(urllib.request.Request(url, data, headers), timeout=30) as reply:
+                return reply.status, reply.headers, reply.read().decode(errors="replace")
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers, error.read().decode(errors="replace")
+
+    def api(self, path, body=None, want=200):
+        status, _, text = self.request("https://127.0.0.1:18443" + path, body)
+        assert status == want, f"{path}: status {status}, ingin {want}: {text[:200]}"
+        result = json.loads(text)
+        self.csrf = result.get("csrfToken") or self.csrf
+        return result
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def web_check(setup):
+    """setup=True: jalankan wizard web; False: akun dari boot sebelumnya harus masih ada."""
+    browser = Browser()
+    for attempt in range(30):
+        try:
+            status, headers, _ = browser.request("http://127.0.0.1:18080/")
+            break
+        except OSError:
+            if attempt == 29:
+                raise
+            time.sleep(2)
+    assert status == 307 and headers["Location"].startswith("https://"), f"HTTP tidak dialihkan: {status}"
+    status, _, page = browser.request("https://127.0.0.1:18443/")
+    assert status == 200 and 'id="root"' in page, f"antarmuka tidak tersaji: {status}"
+    script = re.search(r'src="(/assets/[^"]+\.js)"', page).group(1)
+    assert browser.request("https://127.0.0.1:18443" + script)[0] == 200, "berkas antarmuka hilang"
+    assert browser.api("/api/auth/status")["setupRequired"] is setup
+    account = {"username": "admin", "password": PASSWORD}
+    if setup:
+        browser.api("/api/auth/setup", {**account, "confirmPassword": PASSWORD}, 201)
+    else:
+        browser.api("/api/auth/login", account)
+    listing = json.dumps(browser.api("/api/files/list"))
+    for folder in ("AppData", "Documents", "Gallery"):
+        assert folder in listing, f"folder {folder} tidak tampil di File Manager"
 
 
 def boot_medium(firmware, kind):
@@ -273,7 +342,7 @@ def wizard():
         vm.send("\r", 2)
         vm.wait_exit(180)
 
-    with VM("wizard-konsol", drive("sata", disk, True) + uefi("wizard") + nic("e1000")) as vm:
+    with VM("wizard-konsol", drive("sata", disk, True) + uefi("wizard") + nic("e1000", WEB)) as vm:
         vm.expect("Pilihan:", 180)
         vm.pos = 0
         vm.expect(re.escape(f"Granite v{VERSION}"), 30)
@@ -281,6 +350,7 @@ def wizard():
         vm.expect("Pilihan:", 30)
         time.sleep(3)
         vm.screenshot("konsol")
+        web_check(setup=True)
         login_shell(vm, PASSWORD)
         vm.send("for i in $(seq 60); do systemctl is-active -q docker && break; sleep 2; done; "
                 "echo hasil=$(findmnt -no FSTYPE /)-$(findmnt -no FSTYPE /DATA)-$(systemctl is-active docker)\r")
@@ -297,8 +367,9 @@ def wizard():
         shut_down(vm)
 
     # Boot lewat BIOS: sandi baru harus bertahan.
-    with VM("wizard-bios", drive("sata", disk, True) + nic("e1000")) as vm:
+    with VM("wizard-bios", drive("sata", disk, True) + nic("e1000", WEB)) as vm:
         vm.expect("Pilihan:", 180)
+        web_check(setup=False)
         login_shell(vm, NEW_PASSWORD)
         vm.send("echo hasil=$(id -u)\r")
         vm.expect("hasil=0", 30)
@@ -307,7 +378,7 @@ def wizard():
         shut_down(vm)
 
 
-REQUIRED = {"root-hanya-baca", "data", "folder-data", "versi", "konsol", "docker", "compose", "data-docker"}
+REQUIRED = {"web", "firewall", "root-hanya-baca", "data", "folder-data", "versi", "konsol", "docker", "compose", "data-docker"}
 
 
 def self_test(name, args, second):

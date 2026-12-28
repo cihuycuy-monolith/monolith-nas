@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -127,7 +128,7 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/storage/overview", s.authed(s.overview))
 	mux.HandleFunc("GET /api/storage/devices", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		writeJSON(w, 200, obj{"revision": "0", "scannedAt": now(), "mountBase": "/media", "disks": []any{},
-			"capabilities": obj{"helperInstalled": false, "sudoConfigured": false, "privilegedActionsReady": false,
+			"capabilities": obj{"helperInstalled": true, "sudoConfigured": true, "privilegedActionsReady": true,
 				"tools": obj{}, "filesystems": []any{}}})
 		return nil
 	}))
@@ -224,7 +225,7 @@ func (s *server) overview(w http.ResponseWriter, r *http.Request, req *request) 
 	used := max(0, total-free)
 	percent := 0.0
 	if total > 0 {
-		percent = 100 * float64(used) / float64(total)
+		percent = math.Round(1000*float64(used)/float64(total)) / 10
 	}
 	mine := int64(0)
 	if home, err := s.scopeBase(req.user, "personal"); err == nil {

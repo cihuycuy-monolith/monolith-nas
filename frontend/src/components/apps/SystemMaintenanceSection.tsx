@@ -193,25 +193,6 @@ export const SystemMaintenanceSection: React.FC = () => {
           </button>
         </div>
 
-        <div className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-              {t('settings.uninstallTitle')}
-            </p>
-            <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-              {t('settings.uninstallDesc')}
-            </p>
-          </div>
-          <button
-            type="button"
-            data-testid="settings-uninstall-btn"
-            onClick={() => openModal('uninstall')}
-            className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 transition-opacity"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{t('settings.uninstallButton')}</span>
-          </button>
-        </div>
       </div>
 
       {activeMode &&
