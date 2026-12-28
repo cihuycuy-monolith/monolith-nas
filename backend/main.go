@@ -24,7 +24,10 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -36,13 +39,18 @@ type server struct {
 	state string // folder keadaan layanan
 	web   string
 	// connected memastikan sebuah folder di diskMount benar-benar disk terpasang.
-	connected  func(dir string) bool
-	networkDir string
-	store      *store
-	limits     *limiter
-	metrics    *metrics
-	apps       *appCenter
-	backups    *backups
+	connected   func(dir string) bool
+	networkDir  string
+	store       *store
+	limits      *limiter
+	metrics     *metrics
+	apps        *appCenter
+	backups     *backups
+	listeners   *webServers // nil di dalam uji
+	busy        sync.Mutex  // satu operasi sistem (reset atau update) pada satu waktu
+	rebooting   atomic.Bool
+	maintenance maintenance
+	update      updater
 }
 
 // httpError adalah kesalahan yang aman ditampilkan kepada pengguna.
@@ -145,6 +153,10 @@ func (s *server) handler() http.Handler {
 	s.backupRoutes(mux)
 	s.diskRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+		if s.rebooting.Load() {
+			writeJSON(w, 503, obj{"status": "rebooting"})
+			return
+		}
 		writeJSON(w, 200, obj{"status": "ok", "service": "monolithd", "version": version, "setupRequired": s.setupRequired()})
 	})
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -203,6 +215,9 @@ func (s *server) redirect(next http.Handler) http.Handler {
 		if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 			host = "[" + host + "]"
 		}
+		if _, port := s.currentPorts(); port != defaultHTTPS {
+			host += ":" + strconv.Itoa(port)
+		}
 		http.Redirect(w, r, "https://"+host+r.URL.RequestURI(), http.StatusTemporaryRedirect)
 	})
 }
@@ -251,8 +266,9 @@ func certificate(dir string) (tls.Certificate, error) {
 func main() {
 	data := flag.String("data", "/DATA", "akar data")
 	web := flag.String("web", "/usr/share/monolithos/web", "folder antarmuka")
-	httpAddr := flag.String("http", ":80", "alamat HTTP")
-	httpsAddr := flag.String("https", ":443", "alamat HTTPS (kosong: mati)")
+	httpFlag := flag.Int("http", 0, "port HTTP (0: menurut pengaturan)")
+	httpsFlag := flag.Int("https", 0, "port HTTPS (0: menurut pengaturan, -1: mati)")
+	resetPorts := flag.Bool("reset-ports", false, "kembalikan port antarmuka ke 80 dan 443, lalu keluar")
 	networkDir := flag.String("networkd", "/etc/systemd/network", "folder systemd-networkd")
 	mountOnly := flag.Bool("mount", false, "pasang disk otomatis lalu keluar")
 	reset := flag.String("reset-password", "", "buat sandi sementara untuk pengguna ini, lalu keluar")
@@ -264,6 +280,12 @@ func main() {
 	}
 	if *mountOnly {
 		s.autoMount()
+		return
+	}
+	if *resetPorts {
+		if err := s.resetPorts(); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 	if *reset != "" {
@@ -282,41 +304,34 @@ func main() {
 	go s.scheduleBackups(ctx)
 
 	handler := s.handler()
-	var servers []*http.Server
-	start := func(addr string, h http.Handler, config *tls.Config) {
-		srv := &http.Server{Addr: addr, Handler: h, TLSConfig: config, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}
-		servers = append(servers, srv)
-		listener, err := net.Listen("tcp", addr)
-		if err != nil {
-			log.Fatal(err)
-		}
-		go func() {
-			var err error
-			if config != nil {
-				err = srv.ServeTLS(listener, "", "")
-			} else {
-				err = srv.Serve(listener)
-			}
-			if !errors.Is(err, http.ErrServerClosed) {
-				log.Fatal(err)
-			}
-		}()
-		log.Printf("mendengarkan di %s", addr)
-	}
-	if *httpsAddr != "" {
+	listeners := &webServers{handlers: [2]http.Handler{handler, handler}}
+	if *httpsFlag >= 0 {
 		cert, err := certificate(s.state)
 		if err != nil {
 			log.Fatal(err)
 		}
-		start(*httpsAddr, handler, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
-		start(*httpAddr, s.redirect(handler), nil)
-	} else {
-		start(*httpAddr, handler, nil)
+		listeners.tls = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+		listeners.handlers[0] = s.redirect(handler)
 	}
+	httpPort, httpsPort := s.savedPorts()
+	if *httpFlag > 0 {
+		httpPort = *httpFlag
+	}
+	if *httpsFlag > 0 {
+		httpsPort = *httpsFlag
+	}
+	s.listeners = listeners
+	if err := listeners.apply(httpPort, httpsPort); err != nil {
+		// Port simpanan dipakai program lain: antarmuka tetap harus bisa dibuka.
+		log.Printf("%v; memakai port bawaan", err)
+		if err := listeners.apply(defaultHTTP, defaultHTTPS); err != nil {
+			log.Fatal(err)
+		}
+	}
+	httpPort, httpsPort = s.currentPorts()
+	openWebPorts(httpPort, httpsPort)
+	publishPorts(httpPort, httpsPort)
+	go s.confirmBoot(ctx)
 	<-ctx.Done()
-	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	for _, srv := range servers {
-		srv.Shutdown(shutdown)
-	}
+	listeners.close()
 }

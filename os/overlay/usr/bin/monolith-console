@@ -35,7 +35,10 @@ ART
 	fi
 	echo
 	if [ -n "$ips" ]; then
-		echo "  Buka di browser: https://$(echo "$ips" | awk 'NR == 1 { print $1 }')"
+		local http=80 https=443 suffix=
+		[ ! -r /run/monolithos/ports ] || read -r http https </run/monolithos/ports
+		[ "$https" = 443 ] || suffix=:$https
+		echo "  Buka di browser: https://$(echo "$ips" | awk 'NR == 1 { print $1 }')$suffix"
 	fi
 	if ! systemctl is-active -q monolithd; then
 		echo "  Layanan web    : TIDAK BERJALAN"
@@ -68,6 +71,10 @@ reset_network() {
 	cmp -s /usr/share/monolithos/80-wired.network /etc/systemd/network/80-wired.network ||
 		cp /usr/share/monolithos/80-wired.network /etc/systemd/network/80-wired.network
 	systemctl restart systemd-networkd
+	# Port antarmuka ikut kembali ke 80 dan 443.
+	systemctl stop monolithd
+	monolithd -reset-ports
+	systemctl start monolithd
 }
 
 new_password() {

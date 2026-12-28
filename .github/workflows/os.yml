@@ -100,7 +100,7 @@ jobs:
           path: images
           key: ${{ steps.iso.outputs.cache-primary-key }}
       - name: Uji ISO di QEMU
-        timeout-minutes: 70
+        timeout-minutes: 100
         run: |
           sudo chmod 666 /dev/kvm
           python3 os/test.py images logs 2>&1 | tee test.log
@@ -116,10 +116,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd images && sha256sum monolithos-*.iso > SHA256SUMS)
-          gh release create "os-alpha-${{ github.run_number }}" images/monolithos-*.iso images/SHA256SUMS \
+          xorriso -osirrox on -indev images/monolithos-*.iso -extract /monolith/rootfs.squashfs rootfs.squashfs
+          version=$(cat os/board/monolith/version)
+          python3 os/make-monas.py rootfs.squashfs "$version" "images/monolithos-$version-x86_64.monas"
+          (cd images && sha256sum monolithos-* > SHA256SUMS)
+          gh release create "os-alpha-${{ github.run_number }}" images/monolithos-*.iso images/monolithos-*.monas images/SHA256SUMS \
             --prerelease --target "$GITHUB_SHA" --title "MonolithOS Granite (os-alpha-${{ github.run_number }})" \
-            --notes "ISO instalasi x86-64 (BIOS dan UEFI). Tulis ke USB dengan balenaEtcher atau Rufus mode DD, atau pasang sebagai CD di VM. Instalasi menghapus seluruh disk tujuan (minimal 16 GB). Matikan Secure Boot. Sesudah boot, buka https://IP-perangkat di browser (peringatan sertifikat buatan sendiri itu wajar). App Center belum termasuk. Lolos uji instalasi di QEMU; belum diuji di perangkat fisik."
+            --notes "ISO instalasi x86-64 (BIOS dan UEFI). Tulis ke USB dengan balenaEtcher atau Rufus mode DD, atau pasang sebagai CD di VM. Instalasi menghapus seluruh disk tujuan (minimal 16 GB). Matikan Secure Boot. Sesudah boot, buka https://IP-perangkat di browser (peringatan sertifikat buatan sendiri itu wajar). Berkas .monas dipakai untuk memperbarui lewat Settings pada instalasi yang sudah mendukung pembaruan web. 2FA belum ada. Lolos uji instalasi di QEMU; belum diuji di perangkat fisik."
       - name: Simpan log ke cabang ci-os
         if: always()
         env:

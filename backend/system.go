@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -33,6 +34,7 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/system/info", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		hostname, _ := os.Hostname()
 		total, available := memory()
+		httpPort, httpsPort := s.currentPorts()
 		lan := []string{}
 		if _, ip, _ := primaryInterface(); ip != "" {
 			lan = append(lan, ip)
@@ -41,7 +43,7 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 			"hostname": hostname, "architecture": map[string]string{"amd64": "x64"}[runtime.GOARCH], "nodeVersion": runtime.Version(),
 			"uptimeSeconds": uptime(), "processUptimeSeconds": int(time.Since(s.metrics.started).Seconds()),
 			"cpuModel": cpuModel(), "cpuCores": runtime.NumCPU(), "memoryTotalBytes": total, "memoryUsedBytes": total - min(available, total),
-			"lanIps": lan, "httpPort": 80, "httpsPort": 443, "httpsEnabled": s.store.setting("httpsEnabled", "true") == "true",
+			"lanIps": lan, "httpPort": httpPort, "httpsPort": httpsPort, "httpsEnabled": s.store.setting("httpsEnabled", "true") == "true",
 			"databaseStatus": "Ready", "backendStatus": "Operational", "storageRoot": s.data, "installedOnHost": true,
 			"powerHelperReady": true, "powerHelperIssue": nil, "updateFormats": []any{}})
 		return nil
@@ -58,13 +60,16 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/system/network-config", s.admin(s.patchNetwork))
 
 	mux.HandleFunc("GET /api/system/update-status", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		writeJSON(w, 200, obj{"status": "idle", "phase": "idle", "progress": 0, "message": "", "updatedAt": now()})
+		writeJSON(w, 200, s.update.status())
 		return nil
 	}))
 	mux.HandleFunc("GET /api/system/maintenance-status", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		writeJSON(w, 200, obj{"action": nil, "status": "idle", "progress": 0, "message": "", "logs": []any{}, "rebooting": false, "error": nil, "updatedAt": now()})
+		writeJSON(w, 200, s.maintenanceStatus())
 		return nil
 	}))
+	mux.HandleFunc("POST /api/system/reset", s.admin(s.startReset))
+	mux.HandleFunc("POST /api/system/update", s.admin(s.applyUpdate))
+	mux.HandleFunc("POST /api/system/update/verify-password", s.admin(s.verifyUpdatePassword))
 
 	mux.HandleFunc("POST /api/system/reboot", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		s.record(req, "system.reboot", "Host Server", "Administrator initiated reboot")
@@ -92,11 +97,9 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 		return nil
 	}))
 
-	for _, pattern := range []string{"/api/system/reset", "/api/system/uninstall", "/api/system/update", "/api/system/update/verify-password"} {
-		mux.HandleFunc("POST "+pattern, s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
-			return fail(501, later)
-		}))
-	}
+	mux.HandleFunc("POST /api/system/uninstall", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		return fail(501, later)
+	}))
 
 	mux.HandleFunc("GET /api/activity/hardware", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		writeJSON(w, 200, s.metrics.hardware())
@@ -120,10 +123,21 @@ func (s *server) patchNetwork(w http.ResponseWriter, r *http.Request, req *reque
 	if err := readBody(w, r, &in); err != nil {
 		return err
 	}
-	for value, want := range map[any]string{in.Port: "80", in.HTTPSPort: "443"} {
-		if text := strings.TrimSuffix(strings.TrimSpace(anyText(value)), ".0"); text != "" && text != want {
-			return fail(400, "Changing the web ports is not available in this version yet.")
-		}
+	oldHTTP, oldHTTPS := s.currentPorts()
+	httpPort, err := webPort(in.Port, oldHTTP)
+	if err != nil {
+		return err
+	}
+	httpsPort, err := webPort(in.HTTPSPort, oldHTTPS)
+	if err != nil {
+		return err
+	}
+	// Saat HTTPS dimatikan, antarmuka mengirim 443; port HTTPS tersimpan tetap.
+	if in.HTTPSEnabled != nil && !*in.HTTPSEnabled {
+		httpsPort = oldHTTPS
+	}
+	if httpPort == httpsPort {
+		return fail(400, "HTTP and HTTPS ports must be different.")
 	}
 	file := filepath.Join(s.networkDir, staticFile)
 	iface := in.InterfaceName
@@ -142,12 +156,24 @@ func (s *server) patchNetwork(w http.ResponseWriter, r *http.Request, req *reque
 		return fail(400, "Mode must be dhcp or static.")
 	}
 	previous := readText(file)
+	portsChanged := httpPort != oldHTTP || httpsPort != oldHTTPS
+	if portsChanged && s.listeners != nil {
+		// Port lama dan baru dibuka dulu di firewall agar jawaban ini tetap sampai.
+		openWebPorts(uniquePorts(oldHTTP, oldHTTPS, httpPort, httpsPort)...)
+		if err := s.listeners.apply(httpPort, httpsPort); err != nil {
+			openWebPorts(oldHTTP, oldHTTPS)
+			return fail(409, "That port is already used by another program or app.")
+		}
+		publishPorts(httpPort, httpsPort)
+		time.AfterFunc(4*time.Second, func() { openWebPorts(httpPort, httpsPort) })
+	}
 	if err := s.store.update(func(db *database) error {
 		db.Settings["networkInterface"] = iface
 		db.Settings["staticIpv4"], db.Settings["staticSubnet"], db.Settings["staticGateway"], db.Settings["staticDns"] = in.IPv4, in.Subnet, in.Gateway, in.DNS
 		if in.HTTPSEnabled != nil {
 			db.Settings["httpsEnabled"] = strconv.FormatBool(*in.HTTPSEnabled)
 		}
+		db.Settings["httpPort"], db.Settings["httpsPort"] = strconv.Itoa(httpPort), strconv.Itoa(httpsPort)
 		db.Settings["dhcpFallbackAt"] = ""
 		db.log(req.user.ID, req.user.Username, "settings.network", strings.ToUpper(in.Mode), iface, req.ip)
 		return nil
@@ -164,16 +190,29 @@ func (s *server) patchNetwork(w http.ResponseWriter, r *http.Request, req *reque
 		} else if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
 			return err
 		}
-		if content != "" && in.IPv4 != "" {
-			scheme := "http"
-			if r.TLS != nil {
-				scheme = "https"
-			}
-			redirect = scheme + "://" + in.IPv4
+	}
+	if portsChanged || (changed && content != "") {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
 		}
+		if changed && content != "" && in.IPv4 != "" {
+			host = in.IPv4
+		}
+		scheme, port, usual := "http", httpPort, defaultHTTP
+		if r.TLS != nil && (in.HTTPSEnabled == nil || *in.HTTPSEnabled) {
+			scheme, port, usual = "https", httpsPort, defaultHTTPS
+		}
+		if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
+			host = "[" + host + "]"
+		}
+		if port != usual {
+			host += ":" + strconv.Itoa(port)
+		}
+		redirect = scheme + "://" + host
 	}
 	config := s.networkConfig()
-	writeJSON(w, 200, obj{"config": config, "appliedToHost": changed, "redirectUrl": redirect})
+	writeJSON(w, 200, obj{"config": config, "appliedToHost": changed || portsChanged, "redirectUrl": redirect})
 	if changed {
 		// Diterapkan sesudah jawaban terkirim, karena alamat bisa berubah.
 		go func() {

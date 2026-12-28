@@ -45,7 +45,7 @@ missing=
 for cmd in agetty awk bash blkid blockdev dd dialog docker e2fsck efibootmgr findmnt grub-install \
 	head ip login lsblk mkfs.ext4 mkfs.vfat mkpasswd mountpoint nft sed seq sgdisk sha256sum stty \
 	udevadm wc wipefs mount umount sfdisk mdadm mkfs.btrfs btrfs mkfs.xfs xfs_admin mkfs.exfat \
-	exfatlabel mkntfs ntfslabel fatlabel e2label wget; do
+	exfatlabel mkntfs ntfslabel fatlabel e2label wget grub-editenv ping; do
 	found=
 	for dir in usr/bin usr/sbin; do
 		if [ -e "$target/$dir/$cmd" ] || [ -L "$target/$dir/$cmd" ]; then found=1; fi
@@ -106,7 +106,7 @@ readelf -d "$work/bin/blkid" | grep -q libblkid || {
 }
 loader=$(readelf -l "$work/bin/busybox" | sed -n 's/.*program interpreter: \(.*\)\]/\1/p')
 copy_lib "${loader##*/}"
-for applet in sh mount umount mkdir cat sleep head switch_root poweroff; do
+for applet in sh mount umount mkdir cat sleep head switch_root poweroff reboot; do
 	ln -s busybox "$work/bin/$applet"
 done
 install -m 755 "$board/initramfs-init" "$work/init"

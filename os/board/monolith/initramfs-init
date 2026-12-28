@@ -17,10 +17,12 @@ root=
 overlay=
 data=
 test_mode=
+trial=
 for arg in $(cat /proc/cmdline); do
 	case $arg in
 	monolith.live) live=1 ;;
 	monolith.test=1) test_mode=1 ;;
+	monolith.trial) trial=1 ;;
 	root=PARTUUID=*) root=${arg#*PARTUUID=} ;;
 	monolith.overlay=PARTUUID=*) overlay=${arg#*PARTUUID=} ;;
 	monolith.data=PARTUUID=*) data=${arg#*PARTUUID=} ;;
@@ -31,6 +33,11 @@ fail() {
 	echo
 	echo "MonolithOS tidak bisa melanjutkan boot: $1"
 	echo "MONOLITH-BOOT GAGAL: $1"
+	# Sistem hasil pembaruan yang gagal: restart, GRUB kembali ke sistem lama.
+	if [ -n "$trial" ]; then
+		sleep 10
+		reboot -f
+	fi
 	[ -z "$test_mode" ] || poweroff -f
 	echo "Matikan komputer lalu nyalakan lagi."
 	while :; do sleep 3600; done

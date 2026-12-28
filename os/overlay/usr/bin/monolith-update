@@ -1,0 +1,88 @@
+#!/bin/bash
+# Pembaruan A/B: tulis sistem baru ke partisi sistem yang tidak sedang dipakai,
+# lalu coba boot sekali.
+#   monolith-update apply rootfs.squashfs
+#   monolith-update confirm      (dipanggil sesudah sistem baru terbukti jalan)
+set -euo pipefail
+. /usr/lib/monolithos/common.sh
+. /usr/lib/monolithos/boot.sh
+
+esp=/run/monolithos/esp
+
+die() {
+	echo "$*" >&2
+	exit 1
+}
+
+current=$(param root)
+current=${current#PARTUUID=}
+[ -n "$current" ] || die "not an installed system"
+device=$(blkid -c /dev/null -t "PARTUUID=$current" -o device | head -n 1)
+[ -n "$device" ] || die "system partition not found"
+disk=/dev/$(lsblk -no PKNAME "$device" | head -n 1)
+
+# Perangkat partisi dengan label GPT $1 pada disk sistem.
+partition() {
+	local name
+	for name in $(lsblk -nrpo NAME "$disk"); do
+		if [ "$(blkid -c /dev/null -s PARTLABEL -o value "$name" 2>/dev/null)" = "$1" ]; then
+			echo "$name"
+			return 0
+		fi
+	done
+	die "partition $1 not found on $disk"
+}
+
+uuid_of() { blkid -c /dev/null -s PARTUUID -o value "$1"; }
+
+sys_a=$(partition MONOSYSA)
+sys_b=$(partition MONOSYSB)
+if [ "$device" = "$sys_a" ]; then
+	slot=a target=$sys_b next=b
+elif [ "$device" = "$sys_b" ]; then
+	slot=b target=$sys_a next=a
+else
+	die "unknown system partition $device"
+fi
+
+mount_esp() {
+	mkdir -p "$esp"
+	mountpoint -q "$esp" || mount "$(partition MONOEFI)" "$esp"
+	trap 'umount "$esp"' EXIT
+	env_file=$esp/boot/grub/grubenv
+	[ -f "$env_file" ] || grub-editenv "$env_file" create
+}
+
+case ${1:-} in
+apply)
+	image=$2
+	size=$(wc -c <"$image")
+	[ "$size" -le "$(blockdev --getsize64 "$target")" ] || die "update is larger than the system partition"
+	! findmnt -rn -S "$target" >/dev/null || die "$target is in use"
+	mount_esp
+	# Bila ada yang gagal di tengah jalan, sistem yang sekarang tetap jadi pilihan.
+	grub-editenv "$env_file" set "saved_entry=slot-$slot"
+	grub-editenv "$env_file" unset next_entry
+	dd if="$image" of="$target" bs=4M conv=fsync status=none
+	echo 3 >/proc/sys/vm/drop_caches
+	[ "$(head -c "$size" "$target" | sha256sum)" = "$(sha256sum <"$image")" ] || die "verification of the written system failed"
+	consoles=
+	for word in $(cat /proc/cmdline); do
+		case $word in console=*) consoles="$consoles${consoles:+ }$word" ;; esac
+	done
+	extra=
+	[ "$(param monolith.test)" != 1 ] || extra=" monolith.test=1"
+	write_grub_cfg "$esp/boot/grub/grub.cfg.new" "$(uuid_of "$(partition MONOCONF)")" \
+		"$(uuid_of "$(partition MONODATA)")" "$consoles" "$extra" "$(uuid_of "$sys_a")" "$(uuid_of "$sys_b")"
+	mv "$esp/boot/grub/grub.cfg.new" "$esp/boot/grub/grub.cfg"
+	grub-editenv "$env_file" set "next_entry=slot-$next"
+	sync
+	;;
+confirm)
+	mount_esp
+	grub-editenv "$env_file" set "saved_entry=slot-$slot"
+	grub-editenv "$env_file" unset next_entry
+	sync
+	;;
+*) die "usage: monolith-update apply FILE | confirm" ;;
+esac

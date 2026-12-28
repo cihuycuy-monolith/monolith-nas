@@ -68,8 +68,9 @@ func dnsServers() string {
 
 func (s *server) networkConfig() networkConfig {
 	iface, ipv4, _ := primaryInterface()
+	httpPort, httpsPort := s.currentPorts()
 	c := networkConfig{Mode: "dhcp", InterfaceName: iface, IPv4: ipv4, Subnet: subnetOf(iface), Gateway: gateway(iface),
-		DNS: dnsServers(), Port: 80, HTTPSPort: 443, HTTPS: s.store.setting("httpsEnabled", "true") == "true"}
+		DNS: dnsServers(), Port: httpPort, HTTPSPort: httpsPort, HTTPS: s.store.setting("httpsEnabled", "true") == "true"}
 	if _, err := os.Stat(filepath.Join(s.networkDir, staticFile)); err == nil {
 		c.Mode = "static"
 		c.InterfaceName = s.store.setting("networkInterface", iface)

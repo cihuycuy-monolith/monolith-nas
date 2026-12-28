@@ -58,7 +58,7 @@ def png(source, target):
 
 
 class VM:
-    def __init__(self, name, args):
+    def __init__(self, name, args, reboot=False):
         self.name, self.data, self.pos = name, b"", 0
         self.lock = threading.Condition()
         self.mon = f"{WORK}/{name}.mon"
@@ -66,8 +66,9 @@ class VM:
         for path in (self.mon, serial):
             if os.path.exists(path):
                 os.remove(path)
+        base = [a for a in QEMU if not (reboot and a == "-no-reboot")]
         self.proc = subprocess.Popen(
-            QEMU + args + ["-monitor", f"unix:{self.mon},server=on,wait=off",
+            base + args + ["-monitor", f"unix:{self.mon},server=on,wait=off",
                            "-chardev", f"socket,id=s0,path={serial},server=on,wait=on",
                            "-serial", "chardev:s0"],
             stdin=subprocess.DEVNULL, stdout=open(f"{OUT}/{name}.qemu.log", "wb"), stderr=subprocess.STDOUT)
@@ -156,6 +157,11 @@ class VM:
             self.monitor("sendkey down")
         self.monitor("sendkey ret")
 
+    def skip(self):
+        """Abaikan keluaran serial yang sudah ada."""
+        with self.lock:
+            self.pos = len(self.text())
+
     def wait_exit(self, timeout=120):
         self.proc.wait(timeout=timeout)
 
@@ -228,20 +234,22 @@ class Browser:
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), NoRedirect())
         self.csrf = ""
 
-    def request(self, url, body=None):
+    def request(self, url, body=None, method=None, raw=None, timeout=30):
         headers = {"X-Requested-With": "MONOLITH", "X-CSRF-Token": self.csrf}
         data = None
-        if body is not None:
+        if raw is not None:
+            data, headers["Content-Type"] = raw
+        elif body is not None:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
         try:
-            with self.opener.open(urllib.request.Request(url, data, headers), timeout=30) as reply:
+            with self.opener.open(urllib.request.Request(url, data, headers, method=method), timeout=timeout) as reply:
                 return reply.status, reply.headers, reply.read().decode(errors="replace")
         except urllib.error.HTTPError as error:
             return error.code, error.headers, error.read().decode(errors="replace")
 
-    def api(self, path, body=None, want=200):
-        status, _, text = self.request("https://127.0.0.1:18443" + path, body)
+    def api(self, path, body=None, want=200, port=18443, **options):
+        status, _, text = self.request(f"https://127.0.0.1:{port}{path}", body, **options)
         assert status == want, f"{path}: status {status}, ingin {want}: {text[:200]}"
         result = json.loads(text)
         self.csrf = result.get("csrfToken") or self.csrf
@@ -432,8 +440,190 @@ def disk_test(bus, card, try_uefi):
     os.remove(disk)
 
 
+FEATURE_PORTS = WEB + ",hostfwd=tcp:127.0.0.1:18444-:8443,hostfwd=tcp:127.0.0.1:18088-:8088"
+
+
+def eventually(what, check, timeout=120):
+    """Ulangi check() sampai hasilnya benar."""
+    end, last = time.time() + timeout, None
+    while time.time() < end:
+        try:
+            result = check()
+            if result:
+                return result
+        except Exception as error:
+            last = error
+        time.sleep(3)
+    raise AssertionError(f"tidak tercapai dalam {timeout} dtk: {what} ({last})")
+
+
+def signed_in(port=18443):
+    browser = Browser()
+    browser.api("/api/auth/login", {"username": "admin", "password": PASSWORD}, port=port)
+    return browser
+
+
+def upload_update(browser, package):
+    boundary = "monolith-uji"
+    with open(package, "rb") as f:
+        content = f.read()
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="password"\r\n\r\n{PASSWORD}\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="installer"; filename="u.monas"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n").encode() + content + f"\r\n--{boundary}--\r\n".encode()
+    result = browser.api("/api/system/update", raw=(body, f"multipart/form-data; boundary={boundary}"), timeout=600)
+    assert result["rebooting"], result
+
+
+def rebooted(vm):
+    """Tunggu boot berikutnya sampai layar konsol muncul lagi."""
+    vm.expect(r"sistem A\)", 240)
+    vm.expect("Pilihan:", 240)
+
+
+def running_slot(vm):
+    """Nomor partisi sistem yang sedang dipakai, dibaca dari shell konsol."""
+    vm.skip()
+    login_shell(vm, NEW_PASSWORD)
+    vm.send("echo slot=$(findmnt -no SOURCE /mnt/overlay >/dev/null; lsblk -no PARTN $(blkid -t "
+            "$(grep -o 'root=PARTUUID=[^ ]*' /proc/cmdline | cut -d= -f2-) -o device))\r")
+    slot = int(vm.expect(r"slot=\s*(\d+)", 60).group(1))
+    vm.send("exit\r")
+    vm.expect("Pilihan:", 30)
+    return slot
+
+
+def check_disks(browser):
+    """RAID 1 dari dua disk dan satu disk berpartisi tunggal; kembalikan id disk RAID."""
+    inventory = browser.api("/api/storage/devices")
+    spare = sorted(d["name"] for d in inventory["disks"] if not d.get("isSystem") and d["name"].startswith("vd"))
+    assert len(spare) == 3, f"disk kosong: {spare}"
+    browser.api("/api/storage/raid", {"confirm": True, "name": "arsip", "level": 1, "fsType": "ext4",
+                                      "devices": spare[:2]}, timeout=300)
+    browser.api(f"/api/storage/devices/{spare[2]}/partitions", {
+        "confirm": True, "initGptIfNeeded": True, "mode": "full", "fsType": "btrfs", "label": "cadangan",
+        "autoMountAfter": True}, timeout=300)
+    mounted = {d["label"]: d for d in browser.api("/api/files/disks")["disks"]}
+    assert {"arsip", "cadangan"} <= set(mounted), f"disk terpasang: {list(mounted)}"
+    disk_id = mounted["arsip"]["id"]
+    browser.api("/api/files/create-text", {"scope": "disk", "diskId": disk_id, "parentPath": "", "name": "bukti.txt",
+                                           "content": "tersimpan di raid"}, 201)
+    return disk_id
+
+
+def check_backup(browser):
+    browser.api("/api/files/create-text", {"parentPath": "Documents", "name": "cadangkan.txt", "content": "isi"}, 201)
+    task = browser.api("/api/backup/tasks", {"name": "Uji", "sourcePath": "/home/Documents",
+                                             "destPath": "/run/media/cadangan"}, 201)["task"]
+    browser.api(f"/api/backup/tasks/{task['id']}/run", {}, 202)
+
+    def done():
+        tasks = browser.api("/api/backup/tasks")["tasks"]
+        status = next(t for t in tasks if t["id"] == task["id"])["lastStatus"]
+        assert status != "failed", tasks
+        return status == "completed"
+
+    eventually("backup selesai", done)
+
+
+def check_app(browser):
+    compose = 'services:\n  uji-web:\n    image: nginx:alpine\n    ports:\n      - "8088:80"\n'
+    job = browser.api("/api/apps/docker/install", {"slug": "uji-web", "name": "Uji Web",
+                                                   "rawComposeYaml": compose}, 202)["jobId"]
+
+    def done():
+        state = browser.api(f"/api/apps/install-status/{job}")["job"]
+        assert state["status"] != "failed" and not state["error"], state
+        return state["status"] != "running"
+
+    eventually("aplikasi terpasang", done, 300)
+    eventually("aplikasi menjawab", lambda: "nginx" in browser.request("http://127.0.0.1:18088/")[2].lower(), 60)
+
+
+def features():
+    disk = new_disk("fitur")
+    extra = []
+    for i in range(1, 4):
+        path = f"{WORK}/fitur-{i}.qcow2"
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", path, "4G"], check=True)
+        extra += ["-drive", f"file={path},if=none,id=x{i},format=qcow2", "-device", f"virtio-blk-pci,drive=x{i}"]
+    append = "monolith.live console=ttyS0 quiet systemd.show_status=false monolith.autoinstall=/dev/vda"
+    with VM("fitur-pasang", medium("cd", "fitur", False) + drive("virtio", disk)
+            + ["-kernel", f"{WORK}/bzImage", "-initrd", f"{WORK}/initramfs", "-append", append]) as vm:
+        assert vm.expect("MONOLITH-INSTALL-(OK|GAGAL)", 600).group(1) == b"OK", "installer gagal"
+        vm.wait_exit(180)
+
+    subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO, "-extract", "/monolith/rootfs.squashfs",
+                    f"{WORK}/rootfs.squashfs"], check=True, capture_output=True)
+    good, bad = f"{WORK}/baru.monas", f"{WORK}/rusak.monas"
+    with open(f"{WORK}/rusak.squashfs", "wb") as f:
+        f.write(b"hsqs" + bytes(1 << 20))
+    for image, target in ((f"{WORK}/rootfs.squashfs", good), (f"{WORK}/rusak.squashfs", bad)):
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-monas.py"),
+                        image, VERSION, target], check=True)
+
+    with VM("fitur", drive("virtio", disk, True) + extra + nic("virtio-net-pci", FEATURE_PORTS), reboot=True) as vm:
+        vm.expect("Pilihan:", 240)
+        vm.send("3")
+        vm.expect("baru", 30)
+        vm.send(NEW_PASSWORD + "\r")
+        vm.expect("Ulangi", 30)
+        vm.send(NEW_PASSWORD + "\r")
+        vm.expect("Sandi root diubah", 30)
+        web_check(setup=True)
+        browser = signed_in()
+        raid = check_disks(browser)
+        print("  disk dan RAID: beres", flush=True)
+        check_backup(browser)
+        print("  backup: beres", flush=True)
+        check_app(browser)
+        print("  app center: beres", flush=True)
+
+        ports = {"mode": "dhcp", "port": 8081, "httpsPort": 8443, "httpsEnabled": True}
+        browser.api("/api/system/network-config", ports, method="PATCH")
+        eventually("antarmuka di port baru", lambda: signed_in(18444))
+        ports.update(port=80, httpsPort=443)
+        signed_in(18444).api("/api/system/network-config", ports, method="PATCH", port=18444)
+        browser = eventually("antarmuka kembali ke port bawaan", signed_in)
+        print("  ganti port: beres", flush=True)
+
+        assert running_slot(vm) == 3
+        vm.skip()
+        upload_update(browser, bad)
+        rebooted(vm)
+        assert running_slot(vm) == 3, "pembaruan rusak seharusnya kembali ke sistem A"
+        print("  pembaruan rusak kembali ke sistem lama: beres", flush=True)
+
+        vm.skip()
+        upload_update(eventually("masuk", signed_in), good)
+        rebooted(vm)
+        assert running_slot(vm) == 4, "seharusnya berjalan di sistem B"
+        time.sleep(45)  # layanan web menetapkan sistem baru sesudah 30 detik
+        vm.skip()
+        vm.send("5")
+        vm.expect("ya:", 30)
+        vm.send("y")
+        rebooted(vm)
+        assert running_slot(vm) == 4, "sistem B tidak tetap sesudah restart"
+        print("  pembaruan A/B: beres", flush=True)
+
+        browser = eventually("masuk sesudah pembaruan", signed_in)
+        listing = json.dumps(browser.api(f"/api/files/list?scope=disk&diskId={raid}&path="))
+        assert "bukti.txt" in listing, "RAID tidak terpasang otomatis"
+        eventually("aplikasi hidup sesudah restart",
+                   lambda: "nginx" in browser.request("http://127.0.0.1:18088/")[2].lower(), 120)
+
+        vm.skip()
+        browser.api("/api/system/reset", {"password": PASSWORD})
+        rebooted(vm)
+        eventually("wizard muncul lagi", lambda: Browser().api("/api/auth/status")["setupRequired"] is True)
+        web_check(setup=True)
+        assert "cadangkan.txt" in json.dumps(signed_in().api("/api/files/list?path=Documents")), "berkas hilang"
+        print("  reset: beres", flush=True)
+        shut_down(vm)
+
+
 RESULTS = []
-DEADLINE = time.time() + 55 * 60
+DEADLINE = time.time() + 80 * 60
 
 
 def run(name, function, *args):
@@ -462,6 +652,7 @@ if not any(r.startswith("LULUS") for r in RESULTS):
 run("layar bios", screens, "bios")
 run("layar uefi", screens, "uefi")
 run("wizard", wizard)
+run("fitur: disk, RAID, backup, aplikasi, port, update, reset", features)
 # (kontroler disk, kartu jaringan, boot kedua lewat UEFI): mewakili PC, server, dan VM.
 # MegaRAID tidak diuji: emulasi megasas di QEMU 7.2 ke atas gagal membaca disk
 # (https://gitlab.com/qemu-project/qemu/-/issues/1888).
