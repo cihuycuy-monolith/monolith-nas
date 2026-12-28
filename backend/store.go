@@ -60,6 +60,7 @@ type trashItem struct {
 	IsDir    int    `json:"is_dir"`
 	Size     int64  `json:"size_bytes"`
 	Mime     string `json:"mime_type"`
+	DiskID   string `json:"original_disk_id,omitempty"`
 	Stored   string `json:"trash_rel_name"`
 	Deleted  string `json:"deleted_at"`
 }
@@ -85,6 +86,7 @@ type database struct {
 	Apps     []*installedApp        `json:"apps"`
 	Catalogs []*catalogSource       `json:"catalogs"`
 	Backups  []*backupTask          `json:"backups"`
+	Disks    map[string]diskConfig  `json:"disks"` // kunci: UUID sistem berkas
 }
 
 const maxLogs = 2000

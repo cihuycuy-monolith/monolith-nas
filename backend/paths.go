@@ -21,9 +21,17 @@ var (
 )
 
 // scopeBase: admin bekerja di seluruh /DATA, pengguna biasa di /DATA/Users/<nama>.
-func (s *server) scopeBase(u user, scope string) (string, error) {
+func (s *server) scopeBase(u user, scope string, disk ...string) (string, error) {
 	if scope == "disk" {
-		return "", fail(400, "Extra disks are not available in this version yet.")
+		if u.Role != roleAdmin {
+			return "", fail(403, "Access denied.")
+		}
+		for _, d := range mountedDisks() {
+			if len(disk) > 0 && d["id"] == disk[0] && disk[0] != "" {
+				return d["mountPoint"].(string), nil
+			}
+		}
+		return "", fail(404, "That disk is not connected.")
 	}
 	if scope != "" && scope != "personal" {
 		return "", fail(400, "Invalid storage scope.")

@@ -34,7 +34,9 @@ func (s *server) trashRoutes(mux *http.ServeMux) {
 		if len(in.Items) == 0 {
 			return fail(400, "No items specified.")
 		}
-		if slices.ContainsFunc(in.Items, func(rel string) bool { return permanent(req.user, rel) }) {
+		if slices.ContainsFunc(in.Items, func(rel string) bool {
+			return cleanRel(rel) == "" || in.Scope != "disk" && permanent(req.user, rel)
+		}) {
 			return fail(403, "Built-in folders cannot be deleted.")
 		}
 		if err := os.MkdirAll(filepath.Join(s.trashDir(), req.user.ID), 0o700); err != nil {
@@ -51,7 +53,7 @@ func (s *server) trashRoutes(mux *http.ServeMux) {
 				continue
 			}
 			name := filepath.Base(src)
-			item := trashItem{ID: newID(), UserID: req.user.ID, Scope: "personal", RelPath: cleanRel(rel), Filename: name,
+			item := trashItem{ID: newID(), UserID: req.user.ID, Scope: first(in.Scope, "personal"), DiskID: in.DiskID, RelPath: cleanRel(rel), Filename: name,
 				Size: info.Size(), Mime: mimeOf(name), Deleted: now()}
 			if info.IsDir() {
 				item.IsDir, item.Size, item.Mime = 1, dirSize(src), "inode/directory"
@@ -110,7 +112,7 @@ func (s *server) trashRoutes(mux *http.ServeMux) {
 		if owner.ID == "" {
 			return fail(404, "Owner account no longer exists.")
 		}
-		base, err := s.scopeBase(owner, item.Scope)
+		base, err := s.scopeBase(owner, item.Scope, item.DiskID)
 		if err != nil {
 			return err
 		}

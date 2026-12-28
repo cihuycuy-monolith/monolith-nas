@@ -29,6 +29,7 @@ func start(t *testing.T) (*server, func() *client) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.connected = func(string) bool { return true }
 	h := httptest.NewServer(s.handler())
 	t.Cleanup(h.Close)
 	return s, func() *client {

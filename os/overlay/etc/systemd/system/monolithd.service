@@ -2,10 +2,12 @@
 Description=MonolithOS web service
 ConditionKernelCommandLine=!monolith.live
 ConditionPathIsMountPoint=/DATA
-After=local-fs.target monolith-firewall.service docker.service
-Wants=docker.service
+After=local-fs.target monolith-firewall.service
+# Disk tambahan dipasang sebelum Docker agar kontainer melihat isinya.
+Before=docker.service
 
 [Service]
+ExecStartPre=-/usr/bin/monolithd -mount
 ExecStart=/usr/bin/monolithd
 Restart=always
 RestartSec=3

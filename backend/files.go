@@ -214,6 +214,7 @@ func sendFile(w http.ResponseWriter, r *http.Request, full, contentType, disposi
 
 type itemsInput struct {
 	Scope, ParentPath, Name, Content, RelPath, NewName, Mode string
+	DiskID, SrcDiskID, DestDiskID                            string
 	SrcScope, DestScope, DestPath, ID                        string
 	Items, Dirs                                              []string
 }
@@ -223,18 +224,22 @@ func (s *server) body(w http.ResponseWriter, r *http.Request, req *request, in *
 	if err := readBody(w, r, in); err != nil {
 		return "", err
 	}
-	return s.scopeBase(req.user, in.Scope)
+	return s.scopeBase(req.user, in.Scope, in.DiskID)
 }
 
 func (s *server) fileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/files/disks", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		writeJSON(w, 200, obj{"disks": []any{}})
+		disks := []obj{}
+		if req.user.Role == roleAdmin {
+			disks = mountedDisks()
+		}
+		writeJSON(w, 200, obj{"disks": disks})
 		return nil
 	}))
 
 	mux.HandleFunc("GET /api/files/list", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		q := r.URL.Query()
-		base, err := s.scopeBase(req.user, q.Get("scope"))
+		base, err := s.scopeBase(req.user, q.Get("scope"), q.Get("diskId"))
 		if err != nil {
 			return err
 		}
@@ -393,7 +398,7 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/files/properties", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		q := r.URL.Query()
-		base, err := s.scopeBase(req.user, q.Get("scope"))
+		base, err := s.scopeBase(req.user, q.Get("scope"), q.Get("diskId"))
 		if err != nil {
 			return err
 		}
@@ -430,7 +435,7 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 				return fail(404, "Owner account not found.")
 			}
 		}
-		base, err := s.scopeBase(owner, q.Get("scope"))
+		base, err := s.scopeBase(owner, q.Get("scope"), q.Get("diskId"))
 		if err != nil {
 			return err
 		}
@@ -535,11 +540,11 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 		if len(in.Items) == 0 {
 			return fail(400, "No items selected.")
 		}
-		srcBase, err := s.scopeBase(req.user, in.SrcScope)
+		srcBase, err := s.scopeBase(req.user, in.SrcScope, in.SrcDiskID)
 		if err != nil {
 			return err
 		}
-		destBase, err := s.scopeBase(req.user, in.DestScope)
+		destBase, err := s.scopeBase(req.user, in.DestScope, in.DestDiskID)
 		if err != nil {
 			return err
 		}
@@ -619,7 +624,7 @@ func (s *server) create(w http.ResponseWriter, r *http.Request, req *request, ac
 // upload menulis unggahan langsung ke disk; berkas baru muncul setelah utuh.
 func (s *server) upload(w http.ResponseWriter, r *http.Request, req *request) error {
 	q := r.URL.Query()
-	base, err := s.scopeBase(req.user, q.Get("scope"))
+	base, err := s.scopeBase(req.user, q.Get("scope"), q.Get("diskId"))
 	if err != nil {
 		return err
 	}

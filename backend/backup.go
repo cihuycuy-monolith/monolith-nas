@@ -18,6 +18,7 @@ import (
 )
 
 // diskMount adalah tempat disk tambahan dipasang (lihat disks.go).
+// /run ada di memori, jadi titik pasang tidak menulis ke sistem hanya-baca.
 var diskMount = "/run/media"
 
 type backupTask struct {
@@ -65,7 +66,8 @@ func (s *server) backupPath(virtual string) (root, rel string, err error) {
 	case strings.HasPrefix(virtual, diskMount+"/"):
 		name, rest, _ := strings.Cut(strings.TrimPrefix(virtual, diskMount+"/"), "/")
 		root, rel = filepath.Join(diskMount, name), rest
-		if _, err := os.Stat(root); err != nil {
+		// Folder kosong tanpa disk berada di memori; jangan sampai backup ditulis ke sana.
+		if !s.connected(root) {
 			return "", "", fail(400, "That disk is not connected.")
 		}
 	default:
@@ -374,8 +376,7 @@ func (s *server) backupRoots() []obj {
 	roots := []obj{entry("nas-home", "Home", "nas_storage", "/home", "HOME", s.data)}
 	list, _ := os.ReadDir(diskMount)
 	for _, item := range list {
-		if item.IsDir() {
-			dir := filepath.Join(diskMount, item.Name())
+		if dir := filepath.Join(diskMount, item.Name()); item.IsDir() && s.connected(dir) {
 			roots = append(roots, entry("disk-"+item.Name(), item.Name(), "disk", dir, "disk", dir))
 		}
 	}

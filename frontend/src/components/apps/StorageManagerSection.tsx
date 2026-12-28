@@ -31,6 +31,7 @@ import type {
   SupportedFilesystemId,
 } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
+import { RaidSection } from './RaidSection';
 import { formatBytes } from '../../utils/format';
 
 interface StorageManagerSectionProps {
@@ -747,6 +748,8 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
           </div>
 
           {/* Supported Filesystems Summary */}
+          <RaidSection inventory={inventory} onChanged={notifyStorageChanged} />
+
           <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-2.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
               {t('storage.fsCapabilitiesTitle')}

@@ -595,6 +595,8 @@ export interface StorageInventory {
   mountBase: string;
   capabilities: StorageCapabilities;
   disks: StorageDiskInfo[];
+  raid?: Array<{ name: string; level: string; state: string; members: string[]; degraded: number; action: string; progress: number; sizeBytes: number }>;
+  raidAvailable?: boolean;
 }
 
 export type BackupScheduleType = 'manual' | 'daily' | 'weekly';

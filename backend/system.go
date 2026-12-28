@@ -109,12 +109,6 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/activity/list", s.admin(s.activity))
 
 	mux.HandleFunc("GET /api/storage/overview", s.authed(s.overview))
-	mux.HandleFunc("GET /api/storage/devices", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		writeJSON(w, 200, obj{"revision": "0", "scannedAt": now(), "mountBase": "/media", "disks": []any{},
-			"capabilities": obj{"helperInstalled": true, "sudoConfigured": true, "privilegedActionsReady": true,
-				"tools": obj{}, "filesystems": []any{}}})
-		return nil
-	}))
 }
 
 func (s *server) patchNetwork(w http.ResponseWriter, r *http.Request, req *request) error {

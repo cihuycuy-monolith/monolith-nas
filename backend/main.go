@@ -32,9 +32,11 @@ import (
 var version = "1.2.3"
 
 type server struct {
-	data       string // akar data (/DATA)
-	state      string // folder keadaan layanan
-	web        string
+	data  string // akar data (/DATA)
+	state string // folder keadaan layanan
+	web   string
+	// connected memastikan sebuah folder di diskMount benar-benar disk terpasang.
+	connected  func(dir string) bool
 	networkDir string
 	store      *store
 	limits     *limiter
@@ -100,7 +102,7 @@ func newServer(data, web, networkDir string) (*server, error) {
 	if abs, err = filepath.EvalSymlinks(abs); err != nil {
 		return nil, err
 	}
-	s := &server{data: abs, state: filepath.Join(abs, ".monolith"), web: web, networkDir: networkDir, limits: newLimiter()}
+	s := &server{data: abs, state: filepath.Join(abs, ".monolith"), web: web, networkDir: networkDir, limits: newLimiter(), connected: mountPoint}
 	for _, dir := range []string{s.state, s.trashDir(), s.avatarDir(), s.wallpaperDir()} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
@@ -141,6 +143,7 @@ func (s *server) handler() http.Handler {
 	s.systemRoutes(mux)
 	s.appRoutes(mux)
 	s.backupRoutes(mux)
+	s.diskRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, obj{"status": "ok", "service": "monolithd", "version": version, "setupRequired": s.setupRequired()})
 	})
@@ -251,12 +254,17 @@ func main() {
 	httpAddr := flag.String("http", ":80", "alamat HTTP")
 	httpsAddr := flag.String("https", ":443", "alamat HTTPS (kosong: mati)")
 	networkDir := flag.String("networkd", "/etc/systemd/network", "folder systemd-networkd")
+	mountOnly := flag.Bool("mount", false, "pasang disk otomatis lalu keluar")
 	reset := flag.String("reset-password", "", "buat sandi sementara untuk pengguna ini, lalu keluar")
 	flag.Parse()
 
 	s, err := newServer(*data, *web, *networkDir)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *mountOnly {
+		s.autoMount()
+		return
 	}
 	if *reset != "" {
 		password, err := s.resetPassword(*reset)
