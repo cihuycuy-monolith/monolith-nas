@@ -495,7 +495,9 @@ def running_slot(vm):
 def check_disks(browser):
     """RAID 1 dari dua disk dan satu disk berpartisi tunggal; kembalikan id disk RAID."""
     inventory = browser.api("/api/storage/devices")
-    spare = sorted(d["name"] for d in inventory["disks"] if not d.get("isSystem") and d["name"].startswith("vd"))
+    system = [d["name"] for d in inventory["disks"] if d["isSystemDisk"]]
+    assert system == ["vda"], f"disk sistem yang dilindungi: {system}"
+    spare = sorted(d["name"] for d in inventory["disks"] if not d["isSystemDisk"] and d["name"].startswith("vd"))
     assert len(spare) == 3, f"disk kosong: {spare}"
     browser.api("/api/storage/raid", {"confirm": True, "name": "arsip", "level": 1, "fsType": "ext4",
                                       "devices": spare[:2]}, timeout=300)
