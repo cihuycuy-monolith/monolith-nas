@@ -40,6 +40,7 @@ type server struct {
 	limits     *limiter
 	metrics    *metrics
 	apps       *appCenter
+	backups    *backups
 }
 
 // httpError adalah kesalahan yang aman ditampilkan kepada pengguna.
@@ -115,6 +116,14 @@ func newServer(data, web, networkDir string) (*server, error) {
 	}
 	s.metrics = newMetrics()
 	s.apps = newAppCenter()
+	s.backups = &backups{live: map[string]*backupProgress{}}
+	s.store.view(func(db *database) {
+		for _, t := range db.Backups {
+			if t.Status == "running" {
+				t.Status, t.Message = "failed", "Interrupted by a restart."
+			}
+		}
+	})
 	s.failInterrupted()
 	return s, nil
 }
@@ -131,6 +140,7 @@ func (s *server) handler() http.Handler {
 	s.settingsRoutes(mux)
 	s.systemRoutes(mux)
 	s.appRoutes(mux)
+	s.backupRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, obj{"status": "ok", "service": "monolithd", "version": version, "setupRequired": s.setupRequired()})
 	})
@@ -261,6 +271,7 @@ func main() {
 	defer stop()
 	go s.metrics.run(ctx)
 	s.openAppPorts()
+	go s.scheduleBackups(ctx)
 
 	handler := s.handler()
 	var servers []*http.Server

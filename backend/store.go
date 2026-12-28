@@ -84,6 +84,7 @@ type database struct {
 	NextLog  int64                  `json:"nextLog"`
 	Apps     []*installedApp        `json:"apps"`
 	Catalogs []*catalogSource       `json:"catalogs"`
+	Backups  []*backupTask          `json:"backups"`
 }
 
 const maxLogs = 2000

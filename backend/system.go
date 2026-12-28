@@ -92,22 +92,11 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 		return nil
 	}))
 
-	for _, pattern := range []string{"/api/system/reset", "/api/system/uninstall", "/api/system/update", "/api/system/update/verify-password",
-		"/api/backup/tasks", "/api/backup/mkdir"} {
+	for _, pattern := range []string{"/api/system/reset", "/api/system/uninstall", "/api/system/update", "/api/system/update/verify-password"} {
 		mux.HandleFunc("POST "+pattern, s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 			return fail(501, later)
 		}))
 	}
-
-	// Backup menyusul; daftar kosong agar layarnya tetap terbuka.
-	empty := func(pattern string, body obj) {
-		mux.HandleFunc("GET "+pattern, s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
-			writeJSON(w, 200, body)
-			return nil
-		}))
-	}
-	empty("/api/backup/tasks", obj{"tasks": []any{}})
-	empty("/api/backup/roots", obj{"roots": []any{}})
 
 	mux.HandleFunc("GET /api/activity/hardware", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		writeJSON(w, 200, s.metrics.hardware())
