@@ -21,7 +21,8 @@ export function resolveInstalledAppUrl(app: InstalledAppItem): string {
   if (typeof window === 'undefined') {
     return `http://localhost:${app.webPort}${cleanPath}`;
   }
-  return `${window.location.protocol}//${window.location.hostname}:${app.webPort}${cleanPath}`;
+  // Kontainer aplikasi melayani HTTP biasa, walau MonolithOS dibuka lewat HTTPS.
+  return `http://${window.location.hostname}:${app.webPort}${cleanPath}`;
 }
 
 export const WebAppFrame: React.FC<WebAppFrameProps> = ({
@@ -126,6 +127,21 @@ export const WebAppFrame: React.FC<WebAppFrameProps> = ({
               <span>{t('appCenter.start')}</span>
             </button>
           )}
+        </div>
+      ) : resolvedUrl && resolvedUrl.startsWith('http:') && window.location.protocol === 'https:' ? (
+        // Browser menolak halaman HTTP di dalam halaman HTTPS, jadi dibuka di tab baru.
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <Globe className="w-9 h-9 text-neutral-400" strokeWidth={1.5} />
+          <p className="text-sm font-semibold">{app.name}</p>
+          <a
+            href={resolvedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90"
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>{resolvedUrl}</span>
+          </a>
         </div>
       ) : resolvedUrl ? (
         <iframe

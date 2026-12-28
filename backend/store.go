@@ -82,6 +82,8 @@ type database struct {
 	Trash    []trashItem            `json:"trash"`
 	Logs     []logEntry             `json:"logs"`
 	NextLog  int64                  `json:"nextLog"`
+	Apps     []*installedApp        `json:"apps"`
+	Catalogs []*catalogSource       `json:"catalogs"`
 }
 
 const maxLogs = 2000

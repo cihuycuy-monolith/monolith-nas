@@ -2,6 +2,9 @@
 table inet monolith
 delete table inet monolith
 table inet monolith {
+	set app_ports {
+		type inet_service
+	}
 	chain input {
 		type filter hook input priority filter; policy drop;
 		iifname "lo" accept
@@ -12,6 +15,7 @@ table inet monolith {
 		ip6 saddr fe80::/10 udp dport 546 accept comment "DHCPv6"
 		udp dport 5353 accept comment "mDNS"
 		tcp dport { 80, 443 } accept comment "antarmuka web"
+		tcp dport @app_ports accept comment "aplikasi ber-network host"
 		iifname "docker0" accept
 		iifname "br-*" accept
 	}

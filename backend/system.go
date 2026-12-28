@@ -93,25 +93,19 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 	}))
 
 	for _, pattern := range []string{"/api/system/reset", "/api/system/uninstall", "/api/system/update", "/api/system/update/verify-password",
-		"/api/apps/docker/install", "/api/apps/webapp", "/api/apps/catalogs", "/api/apps/catalogs/upload",
 		"/api/backup/tasks", "/api/backup/mkdir"} {
 		mux.HandleFunc("POST "+pattern, s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 			return fail(501, later)
 		}))
 	}
 
-	// App Center dan Backup menyusul; daftar kosong agar layarnya tetap terbuka.
+	// Backup menyusul; daftar kosong agar layarnya tetap terbuka.
 	empty := func(pattern string, body obj) {
 		mux.HandleFunc("GET "+pattern, s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
 			writeJSON(w, 200, body)
 			return nil
 		}))
 	}
-	empty("/api/apps/installed", obj{"apps": []any{}})
-	empty("/api/apps/catalog", obj{"sources": []any{}, "apps": []any{}, "syncError": nil})
-	empty("/api/apps/catalogs", obj{"sources": []any{}})
-	empty("/api/apps/status", obj{"docker": obj{"available": false, "installedOnHost": true, "helperReady": false,
-		"mode": "preview_inactive", "message": "App Center is not available in this version yet."}})
 	empty("/api/backup/tasks", obj{"tasks": []any{}})
 	empty("/api/backup/roots", obj{"roots": []any{}})
 
