@@ -36,7 +36,7 @@ jobs:
       - name: Build antarmuka
         working-directory: frontend
         run: |
-          npm ci --legacy-peer-deps 2>&1 | tee ../install.log | tail -5
+          npm install --legacy-peer-deps 2>&1 | tee ../install.log | tail -5
           npm run lint 2>&1 | tee ../lint.log
           npm run build 2>&1 | tee ../build.log
       - name: Tangkapan layar
