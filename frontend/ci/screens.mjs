@@ -69,7 +69,7 @@ await shot('7-shutdown');
 await open();
 await page.getByTestId('dock-app-finder').click();
 await page.getByText('Documents', { exact: true }).last().dblclick();
-await page.getByText('catatan.txt').first().click();
+await page.getByLabel('Select catatan.txt').check();
 await shot('8-terpilih');
 await page.getByRole('button', { name: /copy to/i }).first().click();
 await page.getByTestId('folder-picker').waitFor();
