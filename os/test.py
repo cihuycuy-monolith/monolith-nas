@@ -616,13 +616,6 @@ def features():
         eventually("aplikasi hidup sesudah restart",
                    lambda: "nginx" in browser.request("http://127.0.0.1:18088/")[2].lower(), 120)
 
-        vm.skip()
-        browser.api("/api/system/reset", {"password": PASSWORD})
-        rebooted(vm)
-        eventually("wizard muncul lagi", lambda: Browser().api("/api/auth/status")["setupRequired"] is True)
-        web_check(setup=True)
-        assert "cadangkan.txt" in json.dumps(signed_in().api("/api/files/list?path=Documents")), "berkas hilang"
-        print("  reset: beres", flush=True)
         shut_down(vm)
 
 
@@ -799,7 +792,7 @@ if not any(r.startswith("LULUS") for r in RESULTS):
 run("layar bios", screens, "bios")
 run("layar uefi", screens, "uefi")
 run("wizard", wizard)
-run("fitur: disk, RAID, backup, aplikasi, port, update, reset", features)
+run("fitur: disk, RAID, backup, aplikasi, port, update", features)
 if OLD_ISO:
     run("update dari rilis sebelumnya lewat .monas", upgrade)
 # (kontroler disk, kartu jaringan, boot kedua lewat UEFI): mewakili PC, server, dan VM.

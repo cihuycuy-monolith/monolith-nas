@@ -45,7 +45,6 @@ import { formatBytes, formatUptime } from '../../utils/format';
 import { UserAvatar } from '../UserAvatar';
 import { AppsSection } from './AppsSection';
 import { StorageApp } from './StorageApp';
-import { SystemMaintenanceSection } from './SystemMaintenanceSection';
 import { UserAdministrationPanel } from './UsersApp';
 
 interface SettingsAppProps {
@@ -449,8 +448,6 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 {t('settings.saveGeneral')}
               </button>
             </form>
-
-            <SystemMaintenanceSection />
           </div>
         )}
 
@@ -1128,36 +1125,6 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 </button>
               </div>
             )}
-
-            <div data-testid="update-architecture-card" className="rounded-2xl border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800 text-xs">
-              <div className="p-3.5 flex items-center justify-between gap-4">
-                <span className="font-semibold text-neutral-900 dark:text-neutral-100">
-                  {t('settings.updateFormatsTitle')}
-                </span>
-                <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
-                  v{sysInfo?.version || '1.3.0'}
-                </span>
-              </div>
-
-              <div className="p-3.5 flex items-start justify-between gap-4">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="font-medium text-neutral-900 dark:text-neutral-100">{t('settings.updateFormatMonasTitle')}</p>
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{t('settings.updateFormatMonasDesc')}</p>
-                </div>
-                <span className="shrink-0 rounded-md border border-neutral-300 dark:border-neutral-700 bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 px-2 py-0.5 text-[11px] font-medium">
-                  {t('settings.statusActive')}
-                </span>
-              </div>
-
-              {sysInfo && (
-                <div className="p-3.5 flex items-center justify-between gap-4">
-                  <span className="text-neutral-500">{t('settings.hostPowerHelper')}</span>
-                  <span className="font-mono text-[11px] text-right text-neutral-800 dark:text-neutral-200">
-                    {sysInfo.powerHelperReady ? t('settings.helperReady') : t('settings.helperMissing')}
-                  </span>
-                </div>
-              )}
-            </div>
 
             {(updatingSystem || (updateProgress && updateProgress.status !== 'idle')) && (() => {
               const pct = Math.max(0, Math.min(100, updateProgress?.progress ?? 0));

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HardDrive, RefreshCw } from 'lucide-react';
+import { HardDrive } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { StorageFormatTarget, StorageOverview } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
@@ -24,17 +24,17 @@ export const StorageApp: React.FC<StorageAppProps> = ({
 }) => {
   const { t } = useI18n();
   const [data, setData] = useState<StorageOverview | null>(initialOverview);
-  const [loading, setLoading] = useState(!initialOverview);
 
   const load = () => {
-    setLoading(true);
-    apiRequest<StorageOverview>('/api/storage/overview')
-      .then(setData)
-      .finally(() => setLoading(false));
+    // Gagal sesaat tidak mengosongkan angka yang sudah tampil.
+    apiRequest<StorageOverview>('/api/storage/overview').then(setData).catch(() => {});
   };
 
+  // Angka kapasitas diperbarui sendiri; tidak ada tombol muat ulang.
   useEffect(() => {
     load();
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
   }, []);
 
   const currentUsed = data?.currentUser.usedBytes ?? 0;
@@ -47,14 +47,6 @@ export const StorageApp: React.FC<StorageAppProps> = ({
     <div data-testid="settings-storage-panel" className="space-y-6 max-w-3xl">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-base font-semibold">{t('storage.title')}</h2>
-        <button
-          type="button"
-          onClick={load}
-          aria-label="Refresh storage metrics"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
       </div>
 
       {!data ? (
@@ -158,25 +150,6 @@ export const StorageApp: React.FC<StorageAppProps> = ({
               onStorageMutated?.();
             }}
           />
-
-          {/* Directory Breakdown */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-5">
-            <h3 className="text-xs font-semibold text-neutral-500 mb-3">{t('storage.dirAllocation')}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900/60 p-3.5">
-                <p className="text-neutral-500">{t('storage.userHomeDirs')}</p>
-                <p className="mt-1 text-base font-semibold font-mono tabular-nums">
-                  {formatBytes(data.breakdown.usersBytes)}
-                </p>
-              </div>
-              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900/60 p-3.5">
-                <p className="text-neutral-500">{t('storage.trash')}</p>
-                <p className="mt-1 text-base font-semibold font-mono tabular-nums">
-                  {formatBytes(data.breakdown.trashBytes)}
-                </p>
-              </div>
-            </div>
-          </section>
 
           {/* Per-User Storage Usage */}
           {data.users.length > 0 && (

@@ -255,33 +255,3 @@ export function uploadSystemUpdate(
     xhr.send(formData);
   });
 }
-
-export interface MaintenanceStartResponse {
-  ok: boolean;
-  started: boolean;
-  action: 'reset' | 'uninstall';
-  status: SystemMaintenanceStatus;
-}
-
-export async function getSystemMaintenanceStatus(): Promise<SystemMaintenanceStatus> {
-  return apiRequest<SystemMaintenanceStatus>('/api/system/maintenance-status');
-}
-
-export async function startSystemReset(password: string): Promise<MaintenanceStartResponse> {
-  return apiRequest<MaintenanceStartResponse>('/api/system/reset', {
-    method: 'POST',
-    body: JSON.stringify({ password }),
-  });
-}
-
-export async function startCleanUninstall(
-  password: string,
-  confirmText: string
-): Promise<MaintenanceStartResponse> {
-  return apiRequest<MaintenanceStartResponse>('/api/system/uninstall', {
-    method: 'POST',
-    body: JSON.stringify({ password, confirmText }),
-  });
-}
-
-

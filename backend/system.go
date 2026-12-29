@@ -63,11 +63,6 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, s.update.status())
 		return nil
 	}))
-	mux.HandleFunc("GET /api/system/maintenance-status", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		writeJSON(w, 200, s.maintenanceStatus())
-		return nil
-	}))
-	mux.HandleFunc("POST /api/system/reset", s.admin(s.startReset))
 	mux.HandleFunc("POST /api/system/update", s.admin(s.applyUpdate))
 	mux.HandleFunc("POST /api/system/update/verify-password", s.admin(s.verifyUpdatePassword))
 
@@ -348,5 +343,16 @@ func (s *server) activity(w http.ResponseWriter, r *http.Request, req *request) 
 		}
 	})
 	writeJSON(w, 200, obj{"logs": logs, "accounts": accounts, "activeSessions": sessions})
+	return nil
+}
+
+// checkAdminPassword meminta ulang sandi pengguna yang sedang masuk.
+func (s *server) checkAdminPassword(req *request, password string) error {
+	if !s.limits.allow("confirm:"+req.user.ID, 10, 15*time.Minute) {
+		return fail(429, "Too many attempts. Try again later.")
+	}
+	if !verifyPassword(password, req.user.Password) {
+		return fail(403, "Incorrect administrator password.")
+	}
 	return nil
 }

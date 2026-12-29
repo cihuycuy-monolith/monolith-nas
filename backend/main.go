@@ -50,7 +50,6 @@ type server struct {
 	proxies     appProxies
 	busy        sync.Mutex // satu operasi sistem (reset atau update) pada satu waktu
 	rebooting   atomic.Bool
-	maintenance maintenance
 	update      updater
 }
 
