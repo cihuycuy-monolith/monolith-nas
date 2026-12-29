@@ -296,7 +296,7 @@ def boot_medium(firmware, kind):
     name = f"boot-{firmware}-{kind}"
     with VM(name, medium(kind, name) + (uefi(name) if firmware == "uefi" else [])) as vm:
         vm.pick_serial_entry()
-        vm.expect("SELURUH", 180)
+        vm.expect("ENTIRE", 180)
 
 
 def screens(firmware):
@@ -311,9 +311,7 @@ def screens(firmware):
             vm.monitor("sendkey ret")
             time.sleep(3)
             vm.screenshot(label)
-        for letter in "hapus":
-            vm.monitor(f"sendkey shift-{letter}")
-        vm.monitor("sendkey ret")
+        vm.monitor("sendkey y")
         time.sleep(3)
         vm.screenshot("4-sandi")
 
@@ -336,18 +334,17 @@ def wizard():
     disk = new_disk("wizard")
     with VM("wizard-pasang", medium("usb", "wizard") + drive("sata", disk) + uefi("wizard") + nic("e1000")) as vm:
         vm.pick_serial_entry()
-        vm.expect("SELURUH", 180)
+        vm.expect("ENTIRE", 180)
         vm.send("\r", 2)
-        vm.expect("tempat", 60)
+        vm.expect("Select", 60)
         vm.send("\r", 2)
-        vm.expect("PERMANEN", 60)
-        vm.send("HAPUS", 2)
-        vm.send("\r")
-        vm.expect("Dipakai", 60)
+        vm.expect("PERMANENTLY", 60)
+        vm.send("y", 2)
+        vm.expect("Used", 60)
         vm.send(PASSWORD + "\r", 2)
-        vm.expect("Ulangi", 60)
+        vm.expect("Repeat", 60)
         vm.send(PASSWORD + "\r", 2)
-        if vm.expect("(terpasang|gagal)", 600).group(1) == b"gagal":
+        if vm.expect("(installed|failed)", 600).group(1) == b"failed":
             vm.send("G", 3)  # gulir catatan installer ke baris terakhir
             time.sleep(3)
             raise AssertionError("installer melaporkan gagal")

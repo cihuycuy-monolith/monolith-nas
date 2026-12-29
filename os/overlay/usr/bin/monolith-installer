@@ -12,7 +12,7 @@ medium=/run/medium
 work=/run/installer
 log=$work/install.log
 auto=$(param monolith.autoinstall)
-title="Instalasi MonolithOS Granite v$version"
+title="MonolithOS Granite v$version Setup"
 min_bytes=15000000000
 disk=
 password=
@@ -84,14 +84,14 @@ register_uefi() {
 
 install_system() {
 	local p part i image size sys conf data
-	step 2 "Memeriksa $disk"
+	step 2 "Checking $disk"
 	[ -b "$disk" ]
 	if lsblk -nro MOUNTPOINT "$disk" | grep -q .; then
-		echo "$disk sedang dipakai" >>"$log"
+		echo "$disk is in use" >>"$log"
 		return 1
 	fi
 
-	step 5 "Membuat tabel partisi"
+	step 5 "Creating the partition table"
 	for part in $(lsblk -nrpo NAME "$disk" | tail -n +2); do
 		wipefs -aq "$part" >>"$log" 2>&1 || true
 	done
@@ -119,20 +119,20 @@ install_system() {
 		wipefs -aq "$p$i" >>"$log" 2>&1
 	done
 
-	step 15 "Memformat partisi"
+	step 15 "Formatting partitions"
 	mkfs.vfat -F 32 -n MONOEFI "${p}2" >>"$log" 2>&1
 	mkfs.ext4 -q -F -L MONOCONF "${p}5" >>"$log" 2>&1
 	mkfs.ext4 -q -F -m 1 -L MONODATA "${p}6" >>"$log" 2>&1
 
-	step 30 "Menyalin sistem"
+	step 30 "Copying the system"
 	image=$medium/monolith/rootfs.squashfs
 	size=$(wc -c <"$image")
 	dd if="$image" of="${p}3" bs=4M conv=fsync >>"$log" 2>&1
-	step 65 "Memeriksa hasil salinan"
+	step 65 "Verifying the copy"
 	echo 3 >/proc/sys/vm/drop_caches
 	[ "$(head -c "$size" "${p}3" | sha256sum)" = "$(sha256sum <"$image")" ]
 
-	step 75 "Menyimpan pengaturan"
+	step 75 "Saving settings"
 	mkdir -p "$work/conf"
 	mount "${p}5" "$work/conf"
 	mkdir -p "$work/conf/etc/upper" "$work/conf/etc/work" "$work/conf/var/upper" "$work/conf/var/work"
@@ -142,7 +142,7 @@ install_system() {
 	fi
 	umount "$work/conf"
 
-	step 85 "Memasang bootloader (BIOS dan UEFI)"
+	step 85 "Installing the boot loader (BIOS and UEFI)"
 	mkdir -p "$work/esp"
 	mount "${p}2" "$work/esp"
 	grub-install --target=i386-pc --boot-directory="$work/esp/boot" "$disk" >>"$log" 2>&1
@@ -160,9 +160,9 @@ install_system() {
 	umount "$work/esp"
 	register_uefi
 
-	step 95 "Menyelesaikan"
+	step 95 "Finishing"
 	sync
-	step 100 "Selesai"
+	step 100 "Done"
 }
 
 choose_disk() {
@@ -172,29 +172,28 @@ choose_disk() {
 		items+=("$name" "$(describe "$name")")
 	done < <(list_disks)
 	if [ ${#items[@]} -eq 0 ]; then
-		ui --title "Disk tidak ditemukan" --msgbox \
-			"Tidak ada disk tujuan berukuran minimal 16 GB.\n\nPasang disk (di VM: disk virtual 32 GB atau lebih), lalu coba lagi." 10 70
+		ui --title "No disk found" --msgbox \
+			"There is no target disk of at least 16 GB.\n\nConnect a disk (in a VM: a virtual disk of 32 GB or more), then try again." 10 70
 		return 1
 	fi
-	disk=$(ask --title "Pilih disk" --menu "Pilih disk tempat MonolithOS dipasang:" 18 74 8 "${items[@]}")
+	disk=$(ask --title "Select disk" --menu "Select the disk to install MonolithOS on:" 18 74 8 "${items[@]}")
 }
 
+# Jawaban bawaan "No": satu tekanan Enter tidak menghapus disk.
 confirm_erase() {
-	local answer
-	answer=$(ask --title "Konfirmasi" --inputbox \
-		"Semua data di $disk akan DIHAPUS PERMANEN:\n$(describe "$disk")\n\nKetik HAPUS (huruf besar) untuk melanjutkan." 12 70) || return 1
-	[ "$answer" = HAPUS ]
+	ui --title "Confirm" --defaultno --yesno \
+		"All data on $disk will be PERMANENTLY ERASED:\n$(describe "$disk")\n\nContinue?" 11 70
 }
 
 choose_password() {
 	local again
 	while :; do
-		password=$(ask --title "Sandi root" --insecure --passwordbox \
-			"Dipakai untuk masuk ke shell dari layar konsol.\nMinimal 8 karakter. Kosongkan bila ingin diatur nanti." 11 70) || return 1
+		password=$(ask --title "Root password" --insecure --passwordbox \
+			"Used to open a shell from the console screen.\nAt least 8 characters. Leave empty to set it later." 11 70) || return 1
 		[ -z "$password" ] && return 0
-		again=$(ask --title "Sandi root" --insecure --passwordbox "Ulangi sandi:" 9 70) || return 1
+		again=$(ask --title "Root password" --insecure --passwordbox "Repeat the password:" 9 70) || return 1
 		[ ${#password} -ge 8 ] && [ "$password" = "$again" ] && return 0
-		ui --msgbox "Sandi kurang dari 8 karakter atau kedua isian berbeda." 7 66
+		ui --msgbox "The password is shorter than 8 characters or the entries differ." 7 68
 	done
 }
 
@@ -202,7 +201,7 @@ wizard() {
 	local rc
 	choose_disk || return 0
 	if ! confirm_erase; then
-		ui --msgbox "Instalasi dibatalkan. Disk tidak diubah." 7 50
+		ui --msgbox "Installation cancelled. The disk was not changed." 7 56
 		return 0
 	fi
 	choose_password || return 0
@@ -210,15 +209,15 @@ wizard() {
 	(
 		set -e
 		install_system
-	) | ui --title "Memasang MonolithOS" --gauge "Menyiapkan..." 8 70 0
+	) | ui --title "Installing MonolithOS" --gauge "Preparing..." 8 70 0
 	rc=${PIPESTATUS[0]}
 	umount "$work/conf" "$work/esp" 2>/dev/null
 	if [ "$rc" -ne 0 ]; then
-		ui --title "Instalasi gagal (catatan di bawah)" --textbox "$log" 22 76
+		ui --title "Installation failed (log below)" --textbox "$log" 22 76
 		return 0
 	fi
-	ui --title "Instalasi selesai" --ok-label "Restart" --msgbox \
-		"MonolithOS sudah terpasang di $disk.\n\nCabut USB instalasi (di VM: lepaskan ISO), lalu pilih Restart." 10 70
+	ui --title "Installation complete" --ok-label "Restart" --msgbox \
+		"MonolithOS is installed on $disk.\n\nRemove the installation USB (in a VM: detach the ISO), then choose Restart." 10 70
 	sync
 	systemctl reboot
 	sleep infinity
@@ -227,21 +226,21 @@ wizard() {
 main_menu() {
 	local choice
 	while :; do
-		choice=$(ask --title "Menu instalasi" --no-cancel --menu "" 12 60 4 \
-			pasang "Pasang MonolithOS" shell "Buka shell (untuk ahli)" \
-			restart "Restart komputer" matikan "Matikan komputer") || continue
+		choice=$(ask --title "Setup menu" --no-cancel --menu "" 12 60 4 \
+			install "Install MonolithOS" shell "Open a shell (experts)" \
+			restart "Restart the computer" shutdown "Shut down the computer") || continue
 		case $choice in
-		pasang) wizard ;;
+		install) wizard ;;
 		shell)
 			clear
-			echo "Ketik exit untuk kembali ke installer."
+			echo "Type exit to return to the installer."
 			bash --norc -i
 			;;
 		restart)
 			systemctl reboot
 			sleep infinity
 			;;
-		matikan)
+		shutdown)
 			systemctl poweroff
 			sleep infinity
 			;;
@@ -280,8 +279,8 @@ if [ -n "$auto" ]; then
 	sleep infinity
 fi
 
-if ui --title "Selamat datang" --yes-label "Mulai" --no-label "Menu" --yesno \
-	"\nInstaller ini memasang MonolithOS Granite v$version ke satu hard disk atau SSD.\n\nSELURUH isi disk yang Anda pilih akan dihapus." 12 70; then
+if ui --title "Welcome" --yes-label "Start" --no-label "Menu" --yesno \
+	"\nThis installer puts MonolithOS Granite v$version on one hard disk or SSD.\n\nThe ENTIRE disk you select will be erased." 12 70; then
 	wizard
 fi
 main_menu
