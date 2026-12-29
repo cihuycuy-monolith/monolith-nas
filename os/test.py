@@ -679,6 +679,34 @@ def check_media(browser):
         assert status == 200 and text.startswith("WEBVTT") and words in text, f"{track}: {status} {text[:200]}"
 
 
+def install_and_wait(browser, body):
+    job = browser.api("/api/apps/docker/install", body, 202)["jobId"]
+
+    def done():
+        state = browser.api(f"/api/apps/install-status/{job}")["job"]
+        assert state["status"] != "failed" and not state["error"], state
+        return state["status"] != "running"
+
+    eventually(f"pasang {body['slug']}", done, 600)
+
+
+def check_new_installs(browser):
+    """Memasang aplikasi BARU sesudah pembaruan (sistem B), seperti dari App Center."""
+    compose = 'services:\n  uji-baru:\n    image: httpd:alpine\n    ports:\n      - "8089:80"\n'
+    install_and_wait(browser, {"slug": "uji-baru", "name": "Uji Baru", "rawComposeYaml": compose})
+    print("  aplikasi baru (compose) di sistem B: beres", flush=True)
+    catalog = browser.api("/api/apps/catalog", timeout=300)
+    apps = catalog["apps"]
+    print(f"  katalog: {len(apps)} aplikasi, galat {catalog['syncError']}", flush=True)
+    for word in ("librespeed", "syncthing"):
+        item = next((a for a in apps if word in a["slug"]), None)
+        if item:
+            install_and_wait(browser, {"slug": item["slug"], "catalogAppId": item["id"], "name": item["name"],
+                                       "iconUrl": item["iconUrl"], "rawComposeYaml": item["rawComposeYaml"],
+                                       "webPort": item["webPort"]})
+            print(f"  aplikasi katalog {item['slug']} di sistem B: beres", flush=True)
+
+
 def upgrade():
     """Pasang rilis lama, pakai sebentar, lalu perbarui dengan .monas versi ini."""
     old = f"{WORK}/lama"
@@ -738,6 +766,7 @@ def upgrade():
         vm.expect("Root password changed", 30)
         vm.expect(MENU, 30)
         assert running_slot(vm) == 4, "seharusnya berjalan di sistem B"
+        check_new_installs(browser)
         browser.api("/api/system/shutdown", {})
         vm.wait_exit(180)
         print("  shutdown dari web tanpa sandi: beres", flush=True)
