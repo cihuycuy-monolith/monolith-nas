@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, ExternalLink, Globe, MoreHorizontal, Play, RotateCw, Settings, Square, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Box, ExternalLink, Globe, MoreHorizontal, Play, RotateCw, Settings, Square, Trash2, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { AppId, AppInstallJobStatus, InstalledAppItem } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
@@ -204,6 +204,121 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
   const statusLabel = (app: InstalledAppItem) =>
     app.status === 'running' ? t('appCenter.running') : app.status === 'installing' ? t('appCenter.installing') : t('appCenter.stopped');
 
+  // Pengaturan aplikasi tampil di dalam jendela Settings, menggantikan daftar.
+  if (editing) {
+    return (
+      <div className="space-y-4 max-w-2xl" data-testid="settings-apps">
+        <button
+          type="button"
+          data-testid="apps-config-back"
+          onClick={() => {
+            setError('');
+            setEditing(null);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          {t('settings.apps')}
+        </button>
+        <form
+          onSubmit={save}
+          data-testid="apps-config"
+          className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 px-5 py-3.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <AppIcon app={editing.app} />
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold truncate">{t('apps.configure')}</h3>
+                <p className="text-[11px] text-neutral-500 truncate">{editing.app.slug}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              {(['form', 'yaml'] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  data-testid={`apps-mode-${item}`}
+                  onClick={() => setMode(item)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
+                    mode === item ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950' : 'text-neutral-500'
+                  }`}
+                >
+                  {item === 'form' ? t('apps.formTab') : 'YAML'}
+                </button>
+              ))}
+              <button type="button" aria-label={t('settings.cancel')} onClick={() => setEditing(null)} className="p-1">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-5 space-y-4 text-xs">
+            <div className="grid grid-cols-3 gap-2">
+              <label className="space-y-1">
+                <span className="font-medium">{t('apps.name')}</span>
+                <input type="text" required value={editing.config.name} onChange={(e) => patch({ name: e.target.value })} className={FIELD} />
+              </label>
+              <label className="space-y-1">
+                <span className="font-medium">{t('appCenter.webPort')}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={editing.config.webPort ?? ''}
+                  onChange={(e) => patch({ webPort: e.target.value ? Number(e.target.value) : null })}
+                  className={FIELD}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-medium">{t('appCenter.webPath')}</span>
+                <input type="text" value={editing.config.webPath} onChange={(e) => patch({ webPath: e.target.value })} className={FIELD} />
+              </label>
+            </div>
+
+            {mode === 'form' ? (
+              <>
+                {rows('ports', t('appCenter.ports'), [['hostPort', 'Host'], ['containerPort', 'Container'], ['protocol', 'tcp / udp']], {
+                  hostPort: '',
+                  containerPort: '',
+                  protocol: 'tcp',
+                })}
+                {rows('volumes', t('appCenter.volumes'), [['hostPath', '/DATA/...'], ['containerPath', 'Container']], {
+                  hostPath: '',
+                  containerPath: '',
+                })}
+                {rows('envs', t('appCenter.envs'), [['key', 'KEY'], ['value', 'value']], { key: '', value: '' })}
+              </>
+            ) : (
+              <textarea
+                value={editing.config.composeYaml}
+                onChange={(e) => patch({ composeYaml: e.target.value })}
+                spellCheck={false}
+                rows={18}
+                aria-label="docker-compose.yml"
+                className={`${FIELD} whitespace-pre`}
+              />
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800 px-5 py-3.5">
+            <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium">
+              {t('settings.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={busyId !== null}
+              className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+            >
+              {t('apps.save')}
+            </button>
+          </div>
+          {error && <p className="border-t border-neutral-200 dark:border-neutral-800 px-5 py-2 text-xs break-words">{error}</p>}
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 max-w-2xl" data-testid="settings-apps">
       <h2 className="text-base font-semibold">{t('settings.apps')}</h2>
@@ -343,107 +458,6 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
           document.body
         )}
 
-      {editing &&
-        createPortal(
-          <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/60 p-4 text-neutral-900 dark:text-neutral-100">
-            <form
-              onSubmit={save}
-              data-testid="apps-config"
-              className="w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xl"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 px-5 py-3.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <AppIcon app={editing.app} />
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-semibold truncate">{t('apps.configure')}</h3>
-                    <p className="text-[11px] text-neutral-500 truncate">{editing.app.slug}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  {(['form', 'yaml'] as const).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      data-testid={`apps-mode-${item}`}
-                      onClick={() => setMode(item)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                        mode === item ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950' : 'text-neutral-500'
-                      }`}
-                    >
-                      {item === 'form' ? t('apps.formTab') : 'YAML'}
-                    </button>
-                  ))}
-                  <button type="button" aria-label={t('settings.cancel')} onClick={() => setEditing(null)} className="p-1">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="space-y-1">
-                    <span className="font-medium">{t('apps.name')}</span>
-                    <input type="text" required value={editing.config.name} onChange={(e) => patch({ name: e.target.value })} className={FIELD} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium">{t('appCenter.webPort')}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={65535}
-                      value={editing.config.webPort ?? ''}
-                      onChange={(e) => patch({ webPort: e.target.value ? Number(e.target.value) : null })}
-                      className={FIELD}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium">{t('appCenter.webPath')}</span>
-                    <input type="text" value={editing.config.webPath} onChange={(e) => patch({ webPath: e.target.value })} className={FIELD} />
-                  </label>
-                </div>
-
-                {mode === 'form' ? (
-                  <>
-                    {rows('ports', t('appCenter.ports'), [['hostPort', 'Host'], ['containerPort', 'Container'], ['protocol', 'tcp / udp']], {
-                      hostPort: '',
-                      containerPort: '',
-                      protocol: 'tcp',
-                    })}
-                    {rows('volumes', t('appCenter.volumes'), [['hostPath', '/DATA/...'], ['containerPath', 'Container']], {
-                      hostPath: '',
-                      containerPath: '',
-                    })}
-                    {rows('envs', t('appCenter.envs'), [['key', 'KEY'], ['value', 'value']], { key: '', value: '' })}
-                  </>
-                ) : (
-                  <textarea
-                    value={editing.config.composeYaml}
-                    onChange={(e) => patch({ composeYaml: e.target.value })}
-                    spellCheck={false}
-                    rows={18}
-                    aria-label="docker-compose.yml"
-                    className={`${FIELD} whitespace-pre`}
-                  />
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800 px-5 py-3.5">
-                <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium">
-                  {t('settings.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={busyId !== null}
-                  className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
-                >
-                  {t('apps.save')}
-                </button>
-              </div>
-              {error && <p className="border-t border-neutral-200 dark:border-neutral-800 px-5 py-2 text-xs break-words">{error}</p>}
-            </form>
-          </div>,
-          document.body
-        )}
     </div>
   );
 };
