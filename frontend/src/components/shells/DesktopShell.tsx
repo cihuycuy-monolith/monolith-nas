@@ -169,8 +169,14 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
       const match = byId.get(id as AppId);
       if (match) resolved.push(match);
     }
+    // Aplikasi yang sedang terbuka tetapi tidak di-pin ikut tampil selama jendelanya ada;
+    // di App Launcher ia tetap tercantum.
+    for (const win of windows) {
+      const match = byId.get(win.appId);
+      if (match && !resolved.includes(match)) resolved.push(match);
+    }
     return resolved;
-  }, [visibleApps, activeDockIds]);
+  }, [visibleApps, activeDockIds, windows]);
 
   const dockPosition = user.preferences.dockPosition || 'bottom';
   const dockAutoHide = user.preferences.dockAutoHide;
@@ -686,7 +692,20 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               {t('dock.newWindow')}
             </button>
           )}
-          {onRemoveFromDock && (
+          {onAddToDock && !activeDockIds.includes(dockItemContextMenu.appId) && (
+            <button
+              type="button"
+              data-testid={`dock-pin-${dockItemContextMenu.appId}`}
+              onClick={() => {
+                onAddToDock(dockItemContextMenu.appId);
+                setDockItemContextMenu(null);
+              }}
+              className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+            >
+              {t('dock.addToDock')}
+            </button>
+          )}
+          {onRemoveFromDock && activeDockIds.includes(dockItemContextMenu.appId) && (
             <button
               type="button"
               data-testid={`dock-remove-${dockItemContextMenu.appId}`}
@@ -759,9 +778,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               style={{ transform: `scale(${launchpadScale})` }}
               aria-label={t('shell.appLauncher')}
               title={t('shell.appLauncher')}
-              className={`group relative flex flex-col items-center p-1 transition-transform duration-150 ease-out hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white rounded-xl ${
-                launchpadOpen ? 'bg-black/10 dark:bg-white/15' : ''
-              }`}
+              className="group relative flex flex-col items-center p-1 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white rounded-xl"
             >
               <img src="/icons/app_launcher.png" alt="" draggable={false} className="w-10 h-10 scale-110 object-contain" />
               <span className="mt-1 h-1 w-1 opacity-0" aria-hidden="true" />
@@ -878,7 +895,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 aria-label={appLabel}
                 title={appLabel}
                 data-testid={`dock-app-${app.id}`}
-                draggable={Boolean(onRemoveFromDock)}
+                draggable={Boolean(onRemoveFromDock) && activeDockIds.includes(app.id)}
                 onDragStart={(e) => {
                   e.dataTransfer.setData('application/x-monolith-dock-remove', app.id);
                   e.dataTransfer.effectAllowed = 'move';
