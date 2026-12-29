@@ -853,6 +853,19 @@ func (s *server) installApp(req *request, in installInput) (installJob, installe
 	if !s.lockApp(slug) {
 		return job, installedApp{}, fail(409, "This application is busy. Try again shortly.")
 	}
+	compose, moved, err := s.moveBusyPorts(compose, slug, hostPorts)
+	if err != nil {
+		s.unlockApp(slug)
+		return job, installedApp{}, err
+	}
+	note := ""
+	for from, to := range moved {
+		note += " Port " + strconv.Itoa(from) + " was in use, so port " + strconv.Itoa(to) + " is used instead."
+	}
+	if webPort != nil && moved[*webPort] != 0 {
+		to := moved[*webPort]
+		webPort = &to
+	}
 	if err := os.MkdirAll(s.appsDir(slug), 0o700); err != nil {
 		s.unlockApp(slug)
 		return job, installedApp{}, err
@@ -899,7 +912,7 @@ func (s *server) installApp(req *request, in installInput) (installJob, installe
 			done.Status, done.Message, done.Error = "failed", message, &message
 		} else {
 			app.Status = "running"
-			done.Status, done.Message = "completed", name+" is running."
+			done.Status, done.Message = "completed", name+" is running."+note
 		}
 		s.saveApp(app)
 		s.setJob(done)
