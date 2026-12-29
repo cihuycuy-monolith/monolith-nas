@@ -48,7 +48,7 @@ ln -sf /usr/lib/systemd/system/getty@.service \
 missing=
 for cmd in agetty awk bash blkid blockdev dd dialog docker e2fsck efibootmgr findmnt grub-install \
 	head ip login lsblk mkfs.ext4 mkfs.vfat mkpasswd mountpoint nft sed seq sgdisk sha256sum stty \
-	udevadm uname paste lspci ffmpeg ffprobe wc wipefs mount umount sfdisk mdadm mkfs.btrfs btrfs mkfs.exfat \
+	udevadm uname paste lspci ffmpeg ffprobe heif-dec wc wipefs mount umount sfdisk mdadm mkfs.btrfs btrfs mkfs.exfat \
 	exfatlabel mkntfs ntfslabel fatlabel e2label wget grub-editenv ping; do
 	found=
 	for dir in usr/bin usr/sbin; do

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Captions,
   ChevronLeft,
   ChevronRight,
   Film,
@@ -23,6 +24,12 @@ interface VideosAppProps {
     mediaPlaylist?: FileEntry[];
     requestNonce?: number;
   };
+}
+
+interface SubtitleTrack {
+  id: string;
+  label: string;
+  lang: string;
 }
 
 const videoFrameCache = new Map<string, string>();
@@ -232,6 +239,41 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
 
   const activeVideo = isViewerOnly ? viewerPlaylist[viewerIdx] || null : selected;
 
+  // Subtitles: files next to the video (.srt, .vtt, .ass) and text tracks inside it.
+  const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
+  const [subtitleId, setSubtitleId] = useState('');
+  const subtitleQuery = activeVideo
+    ? getFileStreamUrl({
+        scope: activeVideo.scope,
+        diskId: activeVideo.diskId,
+        relPath: activeVideo.relPath,
+        ownerUserId: activeVideo.ownerUserId,
+      }).split('?')[1]
+    : '';
+
+  useEffect(() => {
+    setSubtitles([]);
+    setSubtitleId('');
+    if (!subtitleQuery) return;
+    let cancelled = false;
+    apiRequest<{ tracks: SubtitleTrack[] }>(`/api/files/subtitles?${subtitleQuery}`)
+      .then((res) => {
+        if (cancelled) return;
+        setSubtitles(res.tracks);
+        setSubtitleId(res.tracks[0]?.id || '');
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [subtitleQuery]);
+
+  useEffect(() => {
+    const tracks = videoRef.current?.textTracks;
+    if (!tracks) return;
+    for (let i = 0; i < tracks.length; i += 1) tracks[i].mode = 'showing';
+  }, [subtitleId]);
+
   const togglePlay = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -308,7 +350,18 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
             onEnded={() => setPlaying(false)}
             onClick={togglePlay}
             className="max-h-full max-w-full"
-          />
+          >
+            {subtitleId && (
+              <track
+                key={subtitleId}
+                kind="subtitles"
+                default
+                src={`/api/files/subtitle?${subtitleQuery}&track=${encodeURIComponent(subtitleId)}`}
+                srcLang={subtitles.find((s) => s.id === subtitleId)?.lang || undefined}
+                label={subtitles.find((s) => s.id === subtitleId)?.label}
+              />
+            )}
+          </video>
 
           {isViewerOnly && viewerPlaylist.length > 1 && (
             <button
@@ -354,6 +407,25 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
             </div>
 
             <div className="flex items-center gap-2">
+              {subtitles.length > 0 && (
+                <label className="flex items-center gap-1.5">
+                  <Captions className="w-4 h-4" />
+                  <span className="sr-only">{t('videos.subtitles')}</span>
+                  <select
+                    data-testid="videos-subtitle-select"
+                    value={subtitleId}
+                    onChange={(e) => setSubtitleId(e.target.value)}
+                    className="max-w-36 rounded-md border border-white/15 bg-neutral-900 px-1.5 py-1 text-xs text-white"
+                  >
+                    <option value="">{t('videos.subtitlesOff')}</option>
+                    {subtitles.map((track) => (
+                      <option key={track.id} value={track.id}>
+                        {track.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <button
                 type="button"
                 aria-label={muted ? 'Unmute' : 'Mute'}

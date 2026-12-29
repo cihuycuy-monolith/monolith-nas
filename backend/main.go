@@ -153,6 +153,7 @@ func (s *server) handler() http.Handler {
 	s.systemRoutes(mux)
 	s.appRoutes(mux)
 	s.appConfigRoutes(mux)
+	s.mediaRoutes(mux)
 	s.backupRoutes(mux)
 	s.diskRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {

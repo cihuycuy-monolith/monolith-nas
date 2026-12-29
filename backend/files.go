@@ -38,8 +38,8 @@ type fileEntry struct {
 var mimeTypes = map[string]string{
 	".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif",
 	".svg": "image/svg+xml", ".bmp": "image/bmp", ".avif": "image/avif",
-	".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".m4v": "video/mp4",
-	".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac", ".m4a": "audio/mp4", ".aac": "audio/aac",
+	".mkv": "video/x-matroska", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".m4v": "video/mp4",
+	".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac", ".m4a": "audio/mp4", ".aac": "audio/aac", ".opus": "audio/ogg", ".oga": "audio/ogg", ".weba": "audio/webm", ".jfif": "image/jpeg", ".ico": "image/x-icon",
 	".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
 	".json": "application/json", ".csv": "text/csv; charset=utf-8", ".log": "text/plain; charset=utf-8",
 	".zip": "application/zip", ".tar": "application/x-tar", ".gz": "application/gzip",
@@ -420,31 +420,12 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/files/download", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		q := r.URL.Query()
-		owner := req.user
-		if id := q.Get("ownerUserId"); id != "" && id != req.user.ID {
-			if req.user.Role != roleAdmin {
-				return fail(403, "Access denied.")
-			}
-			found := false
-			s.store.view(func(db *database) {
-				if u := db.userByID(id); u != nil {
-					owner, found = *u, true
-				}
-			})
-			if !found {
-				return fail(404, "Owner account not found.")
-			}
-		}
-		base, err := s.scopeBase(owner, q.Get("scope"), q.Get("diskId"))
+		full, _, err := s.requestedFile(req.user, r)
 		if err != nil {
 			return err
 		}
-		if cleanRel(q.Get("path")) == "" {
-			return fail(400, "File path is required.")
-		}
-		full, err := s.resolve(base, q.Get("path"))
-		if err != nil {
-			return err
+		if c, ok := conversions[strings.ToLower(filepath.Ext(full))]; ok && q.Get("download") != "1" {
+			return s.sendMedia(w, r, full, c)
 		}
 		contentType, disposition := mimeOf(full), "inline"
 		if q.Get("download") == "1" {
@@ -721,4 +702,37 @@ func (s *server) receive(u user, base, parent, name, tempDir string, src io.Read
 	}
 	full = unique(full)
 	return size, full, move(temp.Name(), full)
+}
+
+// requestedFile mencari berkas yang diminta lewat scope, diskId, path, dan
+// ownerUserId; juga mengembalikan folder dasarnya.
+func (s *server) requestedFile(account user, r *http.Request) (string, string, error) {
+	q := r.URL.Query()
+	owner := account
+	if id := q.Get("ownerUserId"); id != "" && id != account.ID {
+		if account.Role != roleAdmin {
+			return "", "", fail(403, "Access denied.")
+		}
+		found := false
+		s.store.view(func(db *database) {
+			if u := db.userByID(id); u != nil {
+				owner, found = *u, true
+			}
+		})
+		if !found {
+			return "", "", fail(404, "Owner account not found.")
+		}
+	}
+	base, err := s.scopeBase(owner, q.Get("scope"), q.Get("diskId"))
+	if err != nil {
+		return "", "", err
+	}
+	if cleanRel(q.Get("path")) == "" {
+		return "", "", fail(400, "File path is required.")
+	}
+	full, err := s.resolve(base, q.Get("path"))
+	if err != nil {
+		return "", "", err
+	}
+	return full, base, nil
 }

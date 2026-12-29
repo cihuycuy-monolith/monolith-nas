@@ -30,9 +30,10 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
   });
 
   const ext = file.extension.toLowerCase();
-  const isImage = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
-  const isVideo = ['mp4', 'webm'].includes(ext);
-  const isAudio = ['mp3', 'wav', 'ogg', 'm4a'].includes(ext);
+  // The server converts formats the browser cannot read (TIFF, HEIC, RAW, WMA, ...).
+  const isImage = file.category === 'image' && ext !== 'svg';
+  const isVideo = file.category === 'video';
+  const isAudio = file.category === 'audio';
   const isPdf = ext === 'pdf';
   const isText = ['txt', 'md', 'json', 'csv', 'log'].includes(ext);
 
