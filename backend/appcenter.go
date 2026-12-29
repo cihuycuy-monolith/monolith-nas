@@ -45,6 +45,7 @@ type installedApp struct {
 	ComposeDir  string `json:"composeDir"`
 	Status      string `json:"status"`
 	HostPorts   []int  `json:"hostPorts,omitempty"` // dibuka di firewall (network_mode: host)
+	ProxyPort   int    `json:"proxyPort,omitempty"` // port HTTPS untuk tampil di dalam jendela
 	CreatedBy   string `json:"createdByUserId"`
 	CreatedAt   string `json:"createdAt"`
 	UpdatedAt   string `json:"updatedAt"`
@@ -868,11 +869,13 @@ func (s *server) installApp(req *request, in installInput) (installJob, installe
 	if icon, ok := httpURL(first(in.IconURL, match.IconURL)); ok {
 		app.IconURL = icon
 	}
+	app.ProxyPort = s.freeProxyPort(app.ID)
 	if err := s.saveApp(app); err != nil {
 		s.unlockApp(slug)
 		return job, app, err
 	}
 	s.openAppPorts()
+	s.syncProxies()
 	job = installJob{JobID: "app-job-" + newID(), AppID: app.ID, Slug: slug, Name: name, Status: "running", Progress: 20,
 		Message: "Preparing container configuration for " + name + "..."}
 	s.setJob(job)
@@ -927,6 +930,7 @@ func (s *server) removeApp(ctx context.Context, app installedApp) error {
 		return nil
 	})
 	s.openAppPorts()
+	s.syncProxies()
 	return err
 }
 

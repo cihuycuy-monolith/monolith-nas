@@ -78,21 +78,8 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 		return nil
 	}))
 	mux.HandleFunc("POST /api/system/shutdown", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		var in struct{ Username, Password string }
-		if err := readBody(w, r, &in); err != nil {
-			return err
-		}
-		if !s.limits.allow("shutdown:"+req.user.ID, 10, 15*time.Minute) {
-			return fail(429, "Too many attempts. Try again later.")
-		}
-		ok := slices.ContainsFunc(s.users(), func(u user) bool {
-			return u.Role == roleAdmin && !u.Disabled && strings.EqualFold(u.Username, strings.TrimSpace(in.Username)) && verifyPassword(in.Password, u.Password)
-		})
-		if !ok {
-			return fail(401, wrongAccount)
-		}
-		s.record(req, "system.shutdown", "Host Server", "Administrator confirmed shutdown")
-		writeJSON(w, 200, obj{"ok": true, "action": "shutdown", "username": in.Username})
+		s.record(req, "system.shutdown", "Host Server", "Administrator initiated shutdown")
+		writeJSON(w, 200, obj{"ok": true, "action": "shutdown"})
 		power("poweroff")
 		return nil
 	}))

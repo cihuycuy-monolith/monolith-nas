@@ -302,17 +302,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               setOpenMenu(null);
             }}
           >
-            <span>{t('shell.aboutNas', { name: systemName })}</span>
-          </button>
-          <button
-            type="button"
-            className={itemCls}
-            onClick={() => {
-              onOpenApp('settings', { settingsSection: 'system', requestNonce: Date.now() });
-              setOpenMenu(null);
-            }}
-          >
-            <span>{t('shell.aboutSystem')}</span>
+            <span>{t('shell.aboutNas', { name: 'MonolithOS' })}</span>
           </button>
         </div>
       </div>

@@ -118,8 +118,6 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
   const [powerModal, setPowerModal] = useState<'reboot' | 'shutdown' | null>(null);
   const [powerBusy, setPowerBusy] = useState(false);
   const [powerError, setPowerError] = useState('');
-  const [linuxUsername, setLinuxUsername] = useState('');
-  const [linuxPassword, setLinuxPassword] = useState('');
 
   const gradientId = useId();
   const isOnline = useOnlineStatus();
@@ -217,33 +215,15 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
     }
   };
 
-  const handleShutdown = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanUser = linuxUsername.trim();
-    if (!cleanUser) {
-      setPowerError('Linux host username is required.');
-      return;
-    }
-    if (cleanUser === 'root') {
-      setPowerError(t('panel.noRootHint'));
-      return;
-    }
-    if (!linuxPassword) {
-      setPowerError('Linux host password is required.');
-      return;
-    }
+  const handleShutdown = async () => {
     setPowerBusy(true);
     setPowerError('');
     try {
-      await apiRequest('/api/system/shutdown', {
-        method: 'POST',
-        body: JSON.stringify({ username: cleanUser, password: linuxPassword }),
-      });
+      await apiRequest('/api/system/shutdown', { method: 'POST', body: JSON.stringify({}) });
       setPowerModal(null);
-      setLinuxPassword('');
       onClose();
     } catch (err: unknown) {
-      setPowerError((err as Error).message || 'Shutdown verification failed.');
+      setPowerError((err as Error).message || 'Shutdown failed.');
     } finally {
       setPowerBusy(false);
     }
@@ -335,8 +315,6 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                         data-testid="panel-shutdown-btn"
                         onClick={() => {
                           setPowerError('');
-                          setLinuxUsername('');
-                          setLinuxPassword('');
                           setPowerModal('shutdown');
                         }}
                         className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 text-xs font-medium hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950 transition-colors"
@@ -960,7 +938,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
           document.body
         )}
 
-      {/* Shutdown Confirmation Modal (Requires Non-Root Linux Host Account) */}
+      {/* Shutdown Confirmation Modal */}
       {powerModal === 'shutdown' &&
         createPortal(
           <div
@@ -973,90 +951,46 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-2xl"
+              className="w-full max-w-sm rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-2xl space-y-4"
             >
-              <form onSubmit={handleShutdown} className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">{t('panel.shutdownTitle')}</h3>
-                  <button
-                    type="button"
-                    disabled={powerBusy}
-                    onClick={() => setPowerModal(null)}
-                    className="p-1 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">{t('panel.shutdownTitle')}</h3>
+                <button
+                  type="button"
+                  disabled={powerBusy}
+                  onClick={() => setPowerModal(null)}
+                  className="p-1 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                {t('panel.shutdownDesc')}
+              </p>
+              {powerError && (
+                <div role="alert" className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-950 px-3 py-2 text-xs">
+                  {powerError}
                 </div>
-
-                <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                  {t('panel.shutdownDesc')}
-                </p>
-
-                <div className="space-y-3">
-                  <div>
-                    <label htmlFor="shutdown-linux-user" className="block text-xs font-medium mb-1">
-                      {t('panel.linuxUsername')}
-                    </label>
-                    <input
-                      id="shutdown-linux-user"
-                      data-testid="shutdown-linux-username"
-                      type="text"
-                      autoFocus
-                      required
-                      value={linuxUsername}
-                      onChange={(e) => setLinuxUsername(e.target.value)}
-                      placeholder={t('panel.linuxUsernamePlaceholder')}
-                      className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm"
-                    />
-                    <p className="text-[11px] text-neutral-500 mt-1">{t('panel.noRootHint')}</p>
-                  </div>
-
-                  <div>
-                    <label htmlFor="shutdown-linux-pass" className="block text-xs font-medium mb-1">
-                      {t('panel.linuxPassword')}
-                    </label>
-                    <input
-                      id="shutdown-linux-pass"
-                      data-testid="shutdown-linux-password"
-                      type="password"
-                      required
-                      value={linuxPassword}
-                      onChange={(e) => setLinuxPassword(e.target.value)}
-                      placeholder={t('panel.linuxPasswordPlaceholder')}
-                      className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-
-                {powerError && (
-                  <div
-                    role="alert"
-                    data-testid="shutdown-error-alert"
-                    className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-950 px-3 py-2 text-xs"
-                  >
-                    {powerError}
-                  </div>
-                )}
-
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={powerBusy}
-                    onClick={() => setPowerModal(null)}
-                    className="rounded-lg px-3 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                  >
-                    {t('settings.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={powerBusy}
-                    data-testid="shutdown-submit-btn"
-                    className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-50"
-                  >
-                    {powerBusy ? t('panel.shuttingDown') : t('panel.shutdownConfirm')}
-                  </button>
-                </div>
-              </form>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={powerBusy}
+                  onClick={() => setPowerModal(null)}
+                  className="rounded-lg px-3 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                >
+                  {t('settings.cancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={powerBusy}
+                  data-testid="shutdown-submit-btn"
+                  onClick={handleShutdown}
+                  className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-50"
+                >
+                  {powerBusy ? t('panel.shuttingDown') : t('panel.shutdownConfirm')}
+                </button>
+              </div>
             </div>
           </div>,
           document.body

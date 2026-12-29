@@ -4,12 +4,8 @@ import {
   Box,
   ExternalLink,
   Globe,
-  Play,
-  Plus,
   RefreshCw,
-  RotateCw,
   Search,
-  Square,
   Store,
   Trash2,
   Upload,
@@ -34,7 +30,7 @@ interface AppCenterAppProps {
   onOpenInstalledApp: (appId: AppId) => void;
 }
 
-type AppCenterTab = 'store' | 'installed' | 'sources';
+type AppCenterTab = 'store' | 'sources';
 
 const CatalogIcon: React.FC<{ iconUrl?: string; isDocker?: boolean }> = ({
   iconUrl,
@@ -93,24 +89,12 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
   // Live install job status
   const [activeJob, setActiveJob] = useState<AppInstallJobStatus | null>(null);
 
-  // Custom Web App Modal
-  const [customModalOpen, setCustomModalOpen] = useState(false);
-  const [customName, setCustomName] = useState('');
-  const [customUrl, setCustomUrl] = useState('');
-  const [customIconUrl, setCustomIconUrl] = useState('');
-  const [customCategory, setCustomCategory] = useState('Web Apps');
-  const [savingCustom, setSavingCustom] = useState(false);
-
   // Catalog Source form
   const [newSourceName, setNewSourceName] = useState('');
   const [newSourceUrl, setNewSourceUrl] = useState('');
   const [addingSource, setAddingSource] = useState(false);
   const [syncingSourceId, setSyncingSourceId] = useState<string | null>(null);
   const zipInputRef = useRef<HTMLInputElement>(null);
-
-  // Uninstall / control busy state
-  const [busyAppId, setBusyAppId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoadingCatalog(true);
@@ -259,65 +243,6 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
     }
   };
 
-  const handleCreateCustomWebApp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingCustom(true);
-    setActionError('');
-    try {
-      await apiRequest<{ app: InstalledAppItem }>('/api/apps/webapp', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: customName.trim(),
-          targetUrl: customUrl.trim(),
-          iconUrl: customIconUrl.trim(),
-          category: customCategory.trim() || 'Web Apps',
-        }),
-      });
-      setCustomModalOpen(false);
-      setCustomName('');
-      setCustomUrl('');
-      setCustomIconUrl('');
-      setTab('installed');
-      await onAppsChanged();
-    } catch (err: unknown) {
-      setActionError((err as Error).message || 'Failed to create Custom Web App.');
-    } finally {
-      setSavingCustom(false);
-    }
-  };
-
-  const handleControlDocker = async (app: InstalledAppItem, action: 'start' | 'stop' | 'restart') => {
-    setBusyAppId(app.id);
-    setActionError('');
-    try {
-      await apiRequest(`/api/apps/installed/${encodeURIComponent(app.id)}/control`, {
-        method: 'POST',
-        body: JSON.stringify({ action }),
-      });
-      await onAppsChanged();
-    } catch (err: unknown) {
-      setActionError((err as Error).message || 'Failed container operation.');
-    } finally {
-      setBusyAppId(null);
-    }
-  };
-
-  const handleUninstallApp = async (app: InstalledAppItem) => {
-    setBusyAppId(app.id);
-    setActionError('');
-    try {
-      await apiRequest(`/api/apps/installed/${encodeURIComponent(app.id)}`, {
-        method: 'DELETE',
-      });
-      setConfirmDeleteId(null);
-      await onAppsChanged();
-    } catch (err: unknown) {
-      setActionError((err as Error).message || 'Failed to uninstall application.');
-    } finally {
-      setBusyAppId(null);
-    }
-  };
-
   const handleAddSourceUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSourceName.trim() || !newSourceUrl.trim()) return;
@@ -409,20 +334,6 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            data-testid="appcenter-custom-app-btn"
-            onClick={() => {
-              setActionError('');
-              setCustomModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('appCenter.customWebApp').replace(/^\+\s*/, '')}</span>
-          </button>
-        </div>
       </header>
 
       {/* Sub-Navigation Bar */}
@@ -431,7 +342,6 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
           {(
             [
               { id: 'store' as AppCenterTab, label: t('appCenter.storeTab') },
-              { id: 'installed' as AppCenterTab, label: `${t('appCenter.installedTab')} (${installedApps.length})` },
               { id: 'sources' as AppCenterTab, label: t('appCenter.sourcesTab') },
             ] as const
           ).map((item) => (
@@ -622,137 +532,6 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                   );
                 })}
               </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'installed' && (
-          <div data-testid="appcenter-installed-list" className="space-y-3">
-            {installedApps.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 p-10 text-center space-y-3">
-                <Box className="w-8 h-8 mx-auto text-neutral-400" strokeWidth={1.5} />
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('appCenter.noInstalled')}</p>
-              </div>
-            ) : (
-              installedApps.map((app) => {
-                const isBusy = busyAppId === app.id;
-                const endpointDisplay =
-                  app.appType === 'webapp'
-                    ? app.targetUrl
-                    : app.webPort
-                      ? `:${app.webPort}${app.webPath}`
-                      : app.slug;
-
-                return (
-                  <article
-                    key={app.id}
-                    data-testid={`installed-app-row-${app.id}`}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-4"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <CatalogIcon iconUrl={app.iconUrl} isDocker={app.appType === 'docker'} />
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-semibold truncate">{app.name}</h3>
-                          <span className="text-[10px] font-mono uppercase text-neutral-500 dark:text-neutral-400">
-                            {app.appType}
-                          </span>
-                          <span className="text-[10px] text-neutral-400">·</span>
-                          <span className="text-[11px] font-medium text-neutral-700 dark:text-neutral-300">
-                            {app.status === 'running'
-                              ? t('appCenter.running')
-                              : app.status === 'installing'
-                                ? t('appCenter.installing')
-                                : t('appCenter.stopped')}
-                          </span>
-                        </div>
-                        <p className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                          {endpointDisplay}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        data-testid={`open-installed-${app.id}`}
-                        onClick={() => onOpenInstalledApp(app.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        <span>{t('appCenter.openApp')}</span>
-                      </button>
-
-                      {app.appType === 'docker' && isAdmin && (
-                        <>
-                          {app.status === 'running' ? (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleControlDocker(app, 'stop')}
-                              className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
-                            >
-                              <Square className="w-3 h-3" />
-                              <span>{t('appCenter.stop')}</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleControlDocker(app, 'start')}
-                              className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
-                            >
-                              <Play className="w-3 h-3" />
-                              <span>{t('appCenter.start')}</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleControlDocker(app, 'restart')}
-                            className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
-                          >
-                            <RotateCw className="w-3 h-3" />
-                            <span>{t('appCenter.restart')}</span>
-                          </button>
-                        </>
-                      )}
-
-                      {(isAdmin || app.appType === 'webapp') &&
-                        (confirmDeleteId === app.id ? (
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleUninstallApp(app)}
-                              className="rounded-xl bg-neutral-900 dark:bg-white px-2.5 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
-                            >
-                              {t('appCenter.uninstall')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="rounded-xl border border-neutral-200 dark:border-neutral-800 px-2 py-1.5 text-xs"
-                            >
-                              {t('settings.cancel')}
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            data-testid={`uninstall-${app.id}`}
-                            disabled={isBusy}
-                            onClick={() => setConfirmDeleteId(app.id)}
-                            aria-label={t('appCenter.uninstall')}
-                            className="inline-flex items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-800 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        ))}
-                    </div>
-                  </article>
-                );
-              })
             )}
           </div>
         )}
@@ -1011,93 +790,6 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
           document.body
         )}
 
-      {/* Custom Web App Creation Modal */}
-      {customModalOpen &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/60 p-4 text-neutral-900 dark:text-neutral-100"
-            onClick={() => setCustomModalOpen(false)}
-          >
-            <form
-              onClick={(e) => e.stopPropagation()}
-              onSubmit={handleCreateCustomWebApp}
-              data-testid="custom-webapp-modal"
-              className="w-full max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-2xl space-y-4 text-xs"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">{t('appCenter.customWebApp')}</h3>
-                <button type="button" onClick={() => setCustomModalOpen(false)} className="p-1">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div>
-                <label className="block font-medium mb-1">{t('appCenter.customName')}</label>
-                <input
-                  type="text"
-                  required
-                  maxLength={80}
-                  value={customName}
-                  onChange={(e) => setCustomName(e.target.value)}
-                  placeholder="Portainer / Router Admin"
-                  className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium mb-1">{t('appCenter.customUrl')}</label>
-                <input
-                  type="url"
-                  required
-                  value={customUrl}
-                  onChange={(e) => setCustomUrl(e.target.value)}
-                  placeholder="http://192.168.1.10:9000"
-                  className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 font-mono text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium mb-1">{t('appCenter.customIconUrl')}</label>
-                  <input
-                    type="url"
-                    value={customIconUrl}
-                    onChange={(e) => setCustomIconUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium mb-1">Category</label>
-                  <input
-                    type="text"
-                    value={customCategory}
-                    onChange={(e) => setCustomCategory(e.target.value)}
-                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setCustomModalOpen(false)}
-                  className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium"
-                >
-                  {t('settings.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingCustom || !customName.trim() || !customUrl.trim()}
-                  className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
-                >
-                  {savingCustom ? t('settings.saving') : t('appCenter.customCreate')}
-                </button>
-              </div>
-            </form>
-          </div>,
-          document.body
-        )}
     </div>
   );
 };

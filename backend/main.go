@@ -47,7 +47,8 @@ type server struct {
 	apps        *appCenter
 	backups     *backups
 	listeners   *webServers // nil di dalam uji
-	busy        sync.Mutex  // satu operasi sistem (reset atau update) pada satu waktu
+	proxies     appProxies
+	busy        sync.Mutex // satu operasi sistem (reset atau update) pada satu waktu
 	rebooting   atomic.Bool
 	maintenance maintenance
 	update      updater
@@ -125,6 +126,7 @@ func newServer(data, web, networkDir string) (*server, error) {
 		return nil, err
 	}
 	s.metrics = newMetrics()
+	s.metrics.load(filepath.Join(s.state, "metrics.json"))
 	s.apps = newAppCenter()
 	s.backups = &backups{live: map[string]*backupProgress{}}
 	s.store.view(func(db *database) {
@@ -150,6 +152,7 @@ func (s *server) handler() http.Handler {
 	s.settingsRoutes(mux)
 	s.systemRoutes(mux)
 	s.appRoutes(mux)
+	s.appConfigRoutes(mux)
 	s.backupRoutes(mux)
 	s.diskRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
@@ -299,7 +302,8 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go s.metrics.run(ctx)
+	metricsDone := make(chan struct{})
+	go func() { s.metrics.run(ctx); close(metricsDone) }()
 	s.openAppPorts()
 	go s.scheduleBackups(ctx)
 
@@ -331,7 +335,9 @@ func main() {
 	httpPort, httpsPort = s.currentPorts()
 	openWebPorts(httpPort, httpsPort)
 	publishPorts(httpPort, httpsPort)
+	s.syncProxies()
 	go s.confirmBoot(ctx)
 	<-ctx.Done()
 	listeners.close()
+	<-metricsDone // riwayat tersimpan sebelum keluar
 }

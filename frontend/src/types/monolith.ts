@@ -394,7 +394,7 @@ export interface NetworkConfig {
   } | null;
 }
 
-export type SettingsSectionId = 'general' | 'appearance' | 'users' | 'storage' | 'network' | 'update' | 'system' | 'about';
+export type SettingsSectionId = 'general' | 'appearance' | 'apps' | 'users' | 'storage' | 'network' | 'update' | 'system' | 'about';
 
 export interface StorageFormatTarget {
   kind: 'partition' | 'disk';
@@ -679,6 +679,8 @@ export interface InstalledAppItem {
   webPath: string;
   composeYaml: string;
   composeDir: string;
+  /** Port HTTPS perantara agar aplikasi Docker tampil di dalam jendela. */
+  proxyPort?: number;
   status: InstalledAppStatus;
   createdByUserId: string;
   createdAt: string;

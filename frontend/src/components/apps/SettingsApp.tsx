@@ -6,6 +6,7 @@ import {
   Download,
   HardDrive,
   Info,
+  LayoutGrid,
   Lock,
   Network,
   Palette,
@@ -18,6 +19,8 @@ import { BUILT_IN_WALLPAPERS } from '../../config/wallpapers';
 import { useI18n } from '../../i18n/I18nContext';
 import { LANGUAGE_OPTIONS, normalizeLanguageCode } from '../../i18n/translations';
 import type {
+  InstalledAppItem,
+  AppId,
   NetworkConfig,
   SafeUser,
   SettingsSectionId,
@@ -40,6 +43,7 @@ import {
 } from '../../utils/api';
 import { formatBytes, formatUptime } from '../../utils/format';
 import { UserAvatar } from '../UserAvatar';
+import { AppsSection } from './AppsSection';
 import { StorageApp } from './StorageApp';
 import { SystemMaintenanceSection } from './SystemMaintenanceSection';
 import { UserAdministrationPanel } from './UsersApp';
@@ -58,6 +62,9 @@ interface SettingsAppProps {
   onUserUpdated: (user: SafeUser) => void;
   onOpenDiskInFileManager?: (diskId: string) => void;
   onStorageMutated?: () => void;
+  installedApps?: InstalledAppItem[];
+  onAppsChanged?: () => Promise<void> | void;
+  onOpenInstalledApp?: (appId: AppId) => void;
 }
 
 const STANDARD_USER_SECTIONS = new Set<SettingsSectionId>(['users', 'storage', 'network', 'system', 'about']);
@@ -76,6 +83,9 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
   onUserUpdated,
   onOpenDiskInFileManager,
   onStorageMutated,
+  installedApps = [],
+  onAppsChanged = () => undefined,
+  onOpenInstalledApp,
 }) => {
   const { t } = useI18n();
   const isAdmin = user.role === 'master_admin';
@@ -343,6 +353,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
     { id: 'general', label: t('settings.general'), icon: Sliders },
     { id: 'appearance', label: t('settings.appearance'), icon: Palette },
     { id: 'users', label: t('settings.users'), icon: User },
+    { id: 'apps', label: t('settings.apps'), icon: LayoutGrid },
     { id: 'storage', label: t('settings.storage'), icon: HardDrive },
     { id: 'network', label: t('settings.network'), icon: Network },
     { id: 'update', label: t('settings.update'), icon: RefreshCw },
@@ -441,6 +452,10 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
 
             <SystemMaintenanceSection />
           </div>
+        )}
+
+        {section === 'apps' && isAdmin && (
+          <AppsSection installedApps={installedApps} onAppsChanged={onAppsChanged} onOpenInstalledApp={onOpenInstalledApp} />
         )}
 
         {section === 'appearance' && isAdmin && (

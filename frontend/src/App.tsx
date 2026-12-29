@@ -975,6 +975,9 @@ export default function App() {
             onUserUpdated={setUser}
             onOpenDiskInFileManager={user.role === 'master_admin' ? openDiskInFileManager : undefined}
             onStorageMutated={refreshStorage}
+            installedApps={installedApps}
+            onAppsChanged={refreshInstalledApps}
+            onOpenInstalledApp={openAppAcrossModes}
           />
         );
       }

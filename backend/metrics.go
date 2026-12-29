@@ -20,6 +20,8 @@ type sample struct {
 	rxRate, txRate    float64
 	connected         bool
 	watts             float64
+	source            string
+	battery           *int
 }
 
 type metrics struct {
@@ -28,13 +30,20 @@ type metrics struct {
 	history          []sample // satu titik per 30 detik, paling lama 7 hari
 	busy, total      uint64
 	rx, tx           uint64
-	energyUJ         uint64
+	energy           map[string]energyCounter
+	battery          battery
+	power            powerReading
+	events           []event
+	file             string // tempat riwayat disimpan; kosong berarti tidak disimpan
+	saved            time.Time
+	online           bool // sudah pernah tersambung sejak layanan mulai
+	ready            bool // sudah punya cuplikan pembanding
 	lastAt           time.Time
 	started          time.Time
 	iface, ipv4, mac string
 }
 
-const historyStep, historyMax = 30 * time.Second, 7 * 24 * 120
+const historyStep, historyMax, historySave = 30 * time.Second, 7 * 24 * 120, 5 * time.Minute
 
 func newMetrics() *metrics {
 	m := &metrics{started: time.Now()}
@@ -48,9 +57,13 @@ func (m *metrics) run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			m.save()
 			return
 		case <-tick.C:
 			m.collect()
+			if time.Since(m.saved) >= historySave {
+				m.save()
+			}
 		}
 	}
 }
@@ -121,7 +134,8 @@ func (m *metrics) collect() {
 	iface, ipv4, mac := primaryInterface()
 	rx, _ := readNumber("/sys/class/net/" + iface + "/statistics/rx_bytes")
 	tx, _ := readNumber("/sys/class/net/" + iface + "/statistics/tx_bytes")
-	energy, hasEnergy := readNumber("/sys/class/powercap/intel-rapl:0/energy_uj")
+	energy := raplCounters()
+	bat := readBattery()
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -138,13 +152,19 @@ func (m *metrics) collect() {
 		if iface == m.iface && rx >= m.rx && tx >= m.tx {
 			s.rxRate, s.txRate = float64(rx-m.rx)/seconds, float64(tx-m.tx)/seconds
 		}
-		if hasEnergy && energy >= m.energyUJ && m.energyUJ > 0 {
-			s.watts = float64(energy-m.energyUJ) / 1e6 / seconds
-		}
 	}
-	m.busy, m.total, m.rx, m.tx, m.energyUJ, m.lastAt = busy, total, rx, tx, energy, t
+	var rapl float64
+	if !m.lastAt.IsZero() && seconds > 0.2 {
+		rapl = raplWatts(m.energy, energy, seconds)
+	}
+	p := choosePower(bat, rapl, estimateWatts(s.cpu, s.ramUsed, s.rxRate, s.txRate))
+	s.watts, s.source, s.battery = p.watts, p.source, bat.percent
+	m.track(t, s.connected, bat)
+	m.busy, m.total, m.rx, m.tx, m.energy, m.lastAt = busy, total, rx, tx, energy, t
+	m.battery, m.power = bat, p
 	m.iface, m.ipv4, m.mac, m.latest = iface, ipv4, mac, s
-	if len(m.history) == 0 || t.Sub(m.history[len(m.history)-1].at) >= historyStep {
+	m.ready = true
+	if seconds > 0.2 && m.ready && (len(m.history) == 0 || t.Sub(m.history[len(m.history)-1].at) >= historyStep) {
 		m.history = append(m.history, s)
 		if len(m.history) > historyMax {
 			m.history = slices.Delete(m.history, 0, len(m.history)-historyMax)
@@ -201,16 +221,20 @@ func (m *metrics) hardware() obj {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s := m.latest
-	source := "estimated"
-	if s.watts > 0 {
-		source = "rapl"
-	}
+	b := m.battery
 	return obj{"timestamp": stamp(s.at), "epochMs": s.at.UnixMilli(), "uptimeSeconds": uptime(),
 		"cpu":     obj{"usagePercent": s.cpu, "cores": runtime.NumCPU(), "model": cpuModel(), "loadAvg": load, "tempC": temperature()},
 		"memory":  obj{"totalBytes": s.ramTotal, "usedBytes": s.ramUsed, "availableBytes": s.ramTotal - s.ramUsed, "usagePercent": s.ram},
 		"network": network,
-		"battery": obj{"present": false, "name": nil, "percent": nil, "status": "Not present", "powerWatts": nil, "health": nil},
-		"power":   obj{"watts": s.watts, "source": source, "voltageVolts": nil}}
+		"battery": obj{"present": b.present, "name": nullable(b.name), "percent": b.percent, "status": b.status, "powerWatts": b.watts, "health": b.health},
+		"power":   obj{"watts": m.power.watts, "source": m.power.source, "voltageVolts": m.power.volts}}
+}
+
+func nullable(text string) any {
+	if text == "" {
+		return nil
+	}
+	return text
 }
 
 func (m *metrics) analytics(span string) obj {
@@ -231,7 +255,11 @@ func (m *metrics) analytics(span string) obj {
 		}
 	}
 	var cpu, ram, watts, rx, tx, peakCPU, peakRAM, peakWatts float64
+	var percent *int
 	for _, s := range picked {
+		if s.battery != nil {
+			percent = s.battery
+		}
 		cpu, ram, watts, rx, tx = cpu+s.cpu, ram+s.ram, watts+s.watts, rx+s.rxRate, tx+s.txRate
 		peakCPU, peakRAM, peakWatts = max(peakCPU, s.cpu), max(peakRAM, s.ram), max(peakWatts, s.watts)
 	}
@@ -242,13 +270,15 @@ func (m *metrics) analytics(span string) obj {
 		s := picked[i]
 		series = append(series, obj{"timestamp": stamp(s.at), "epochMs": s.at.UnixMilli(), "cpuPercent": s.cpu, "ramPercent": s.ram,
 			"ramUsedBytes": s.ramUsed, "ramTotalBytes": s.ramTotal, "netRxBps": s.rxRate, "netTxBps": s.txRate,
-			"netConnected": s.connected, "powerWatts": s.watts, "batteryPresent": false, "batteryPercent": nil})
+			"netConnected": s.connected, "powerWatts": s.watts, "batteryPresent": s.battery != nil, "batteryPercent": s.battery})
 	}
-	return obj{"range": span, "series": series, "events": []any{}, "summary": obj{
+	events, counts := m.eventList(from)
+	return obj{"range": span, "series": series, "events": events, "summary": obj{
 		"monitoringSince": stamp(m.started), "totalSamples": len(picked), "avgCpuPercent": cpu / count, "peakCpuPercent": peakCPU,
 		"avgRamPercent": ram / count, "peakRamPercent": peakRAM, "avgPowerWatts": watts / count, "peakPowerWatts": peakWatts,
 		"totalEstimatedKwh": watts / count * float64(len(picked)) * historyStep.Hours() / 1000,
-		"avgNetRxBps":       rx / count, "avgNetTxBps": tx / count, "hasBatteryHistory": false, "latestBatteryPercent": nil,
-		"networkIncidentsCount": 0, "openNetworkIssue": false, "powerOutageCount": 0, "batteryOutageCount": 0,
+		"avgNetRxBps":       rx / count, "avgNetTxBps": tx / count, "hasBatteryHistory": percent != nil, "latestBatteryPercent": percent,
+		"networkIncidentsCount": counts["network_down"], "openNetworkIssue": m.open("network_down") >= 0,
+		"powerOutageCount": counts["power_loss"], "batteryOutageCount": counts["battery_depleted"],
 		"lastBootAt": stamp(time.Now().Add(-time.Duration(uptime()) * time.Second))}}
 }

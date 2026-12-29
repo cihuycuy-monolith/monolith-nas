@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Box, Globe, Play, RefreshCw } from 'lucide-react';
+import { Box, ExternalLink, Globe, Play, RefreshCw } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { InstalledAppItem } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
@@ -21,7 +21,10 @@ export function resolveInstalledAppUrl(app: InstalledAppItem): string {
   if (typeof window === 'undefined') {
     return `http://localhost:${app.webPort}${cleanPath}`;
   }
-  // Kontainer aplikasi melayani HTTP biasa, walau MonolithOS dibuka lewat HTTPS.
+  // Lewat HTTPS, aplikasi diambil dari port perantara monolithd.
+  if (window.location.protocol === 'https:' && app.proxyPort) {
+    return `https://${window.location.hostname}:${app.proxyPort}${cleanPath}`;
+  }
   return `http://${window.location.hostname}:${app.webPort}${cleanPath}`;
 }
 
@@ -89,6 +92,19 @@ export const WebAppFrame: React.FC<WebAppFrameProps> = ({
               {t('appCenter.stopped')}
             </span>
           )}
+          {resolvedUrl && (
+            <a
+              data-testid="webapp-frame-open-tab"
+              href={resolvedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('appCenter.openApp')}
+              title={t('appCenter.openApp')}
+              className="inline-flex items-center rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-2 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            >
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
           <button
             type="button"
             data-testid="webapp-frame-reload"
@@ -148,7 +164,8 @@ export const WebAppFrame: React.FC<WebAppFrameProps> = ({
           key={`${app.id}-${reloadNonce}`}
           src={resolvedUrl}
           title={app.name}
-          sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-downloads"
+          sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+          allow="fullscreen; clipboard-read; clipboard-write; autoplay"
           className="flex-1 w-full border-0 bg-white dark:bg-neutral-950"
         />
       ) : (

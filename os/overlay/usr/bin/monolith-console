@@ -7,52 +7,99 @@ trap ':' INT QUIT TSTP
 
 addresses() {
 	ip -4 -o addr show scope global |
-		awk '$2 !~ /^(docker|br-|veth)/ { split($4, a, "/"); printf "    %s  (%s)\n", a[1], $2 }'
+		awk '$2 !~ /^(docker|br-|veth)/ { split($4, a, "/"); print a[1] }'
+}
+
+# Satu baris templat: gambar di kiri (32 kolom), keterangan di kanan, maksimal
+# 79 kolom agar tidak terlipat di layar 80x25.
+row() {
+	local line=$1$2
+	printf '%s\n' "${line:0:79}"
+}
+
+uptime_text() {
+	local seconds rest
+	read -r seconds rest </proc/uptime
+	seconds=${seconds%.*}
+	local days=$((seconds / 86400)) hours=$((seconds / 3600 % 24)) minutes=$((seconds / 60 % 60))
+	if [ "$days" -gt 0 ]; then
+		echo "${days}d ${hours}h ${minutes}m"
+	elif [ "$hours" -gt 0 ]; then
+		echo "${hours}h ${minutes}m"
+	else
+		echo "${minutes}m"
+	fi
+}
+
+cpu_text() {
+	local name cores
+	name=$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo |
+		sed -e 's/([Rr])//g; s/([Tt][Mm])//g; s/ CPU//; s/ Processor//; s/ *@.*//; s/  */ /g')
+	cores=$(grep -c '^processor' /proc/cpuinfo)
+	echo "${name:-unknown} (${cores})"
+}
+
+# Kartu grafis tidak berganti selama mesin menyala, jadi cukup dibaca sekali.
+gpu_text() {
+	local found
+	found=$(lspci -mm 2>/dev/null | awk -F'"' '$2 ~ /VGA|3D|Display/ {
+		vendor = $4; device = $6
+		if (vendor ~ /AMD|ATI/) vendor = "AMD"
+		sub(/ (Corporation|Corp\.|Inc\.)$/, "", vendor); sub(/,? Inc\.?$/, "", vendor)
+		list = list (list ? ", " : "") vendor " " device
+	} END { print list }')
+	echo "${found:-not detected}"
+}
+
+ram_text() {
+	awk '/^MemTotal:/ { total = $2 } /^MemAvailable:/ { free = $2 }
+		END { printf "%.1f GiB used of %.1f GiB\n", (total - free) / 1048576, total / 1048576 }' /proc/meminfo
 }
 
 screen() {
-	local ips
-	cat <<'ART'
- __  __                   _ _ _   _      ___  ____
-|  \/  | ___  _ __   ___ | (_) |_| |__  / _ \/ ___|
-| |\/| |/ _ \| '_ \ / _ \| | | __| '_ \| | | \___ \
-| |  | | (_) | | | | (_) | | | |_| | | | |_| |___) |
-|_|  |_|\___/|_| |_|\___/|_|_|\__|_| |_|\___/|____/
-ART
-	printf '%52s\n\n' "Granite v$version"
-	echo "  Nama perangkat : $(hostname)"
+	local ips http=80 https=443 disk built=unknown
 	ips=$(addresses)
-	if [ -n "$ips" ]; then
-		echo "  Alamat IP      :"
-		echo "$ips"
+	[ ! -r /run/monolithos/ports ] || read -r http https </run/monolithos/ports
+	if [ -z "$ips" ]; then
+		ips="none (check the network cable)"
 	else
-		echo "  Alamat IP      : belum ada (periksa kabel jaringan)"
+		[ "$https" = 443 ] || ips=$(echo "$ips" | sed "s/\$/:$https/")
+		ips=$(echo "$ips" | paste -s -d ' ' -)
 	fi
 	if mountpoint -q /DATA; then
-		echo "  Data (/DATA)   : $(df -h /DATA | awk 'NR == 2 { print $4 " kosong dari " $2 }')"
+		disk=$(df -h /DATA | awk 'NR == 2 { print $4 " free of " $2 }')
 	else
-		echo "  Data (/DATA)   : TIDAK TERPASANG"
+		disk="/DATA is NOT mounted"
 	fi
+	[ ! -r /usr/lib/monolithos/build-date ] || read -r built </usr/lib/monolithos/build-date
+
+	local plus='                 +++++++++      ' both='    #########    +++++++++      '
+	row "$plus" "OS: MonolithOS Granite v$version"
+	row "$plus" "Kernel: $(uname -r)"
+	row "$both" "Uptime: $(uptime_text)"
+	row "$both" "Disk: $disk"
+	row "$both" "CPU: $(cpu_text)"
+	row "$both" "GPU: $gpu"
+	row "$both" "RAM: $(ram_text)"
+	row "$both" "IP Address: $ips"
+	row "$both" "Build Date: $built"
+	row "$both" "[1] Refresh"
+	row "$both" "[2] DHCP Network"
+	row "$both" "[3] Change Root Password"
+	row "$both" "[4] Change web Password"
+	row "$both" "[5] Shell"
+	row "$both" "[6] Reboot"
+	row "==============================  " "[7] Shutdown"
 	echo
-	if [ -n "$ips" ]; then
-		local http=80 https=443 suffix=
-		[ ! -r /run/monolithos/ports ] || read -r http https </run/monolithos/ports
-		[ "$https" = 443 ] || suffix=:$https
-		echo "  Buka di browser: https://$(echo "$ips" | awk 'NR == 1 { print $1 }')$suffix"
-	fi
+	echo "Open the MonolithOS UI in the browser using the listed IP Address."
 	if ! systemctl is-active -q monolithd; then
-		echo "  Layanan web    : TIDAK BERJALAN"
+		echo "Warning: the web service is not running."
 	fi
-	echo
-	echo "  [1] Segarkan            [4] Shell"
-	echo "  [2] Jaringan ke DHCP    [5] Restart"
-	echo "  [3] Atur sandi root     [6] Matikan"
-	echo "  [7] Reset sandi web"
 }
 
 confirm() {
 	local answer=
-	printf '\n  %s Ketik y untuk ya: ' "$1"
+	printf '\n  %s Type y to confirm: ' "$1"
 	read -r -n 1 -t 30 answer
 	echo
 	[ "$answer" = y ]
@@ -79,52 +126,56 @@ reset_network() {
 
 new_password() {
 	local first= second=
-	printf '\n  Sandi root baru (min. 8 karakter): '
+	printf '\n  New root password (min. 8 characters): '
 	read -r -s -t 60 first
-	printf '\n  Ulangi sandi: '
+	printf '\n  Repeat the password: '
 	read -r -s -t 60 second
 	echo
 	if [ ${#first} -lt 8 ] || [ "$first" != "$second" ]; then
-		pause "Sandi tidak diubah: terlalu pendek atau tidak sama."
+		pause "Password not changed: too short or not matching."
 	elif set_root_password /etc/shadow "$first"; then
-		pause "Sandi root diubah."
+		pause "Root password changed."
 	else
-		pause "Sandi gagal disimpan."
+		pause "The password could not be saved."
 	fi
 }
 
 reset_web_password() {
 	local name=
-	printf '\n  Nama pengguna web: '
+	printf '\n  Web username: '
 	read -r -t 60 name
 	if [ -z "$name" ]; then
 		return
 	fi
-	confirm "Buat sandi sementara untuk $name?" || return
+	confirm "Create a temporary password for $name?" || return
 	# Layanan dihentikan dulu karena menyimpan data akun di memori.
 	systemctl stop monolithd
 	monolithd -reset-password="$name" 2>&1 | sed 's/^/  /'
 	systemctl start monolithd
-	printf '\n  Catat sandinya, lalu tekan Enter. '
+	printf '\n  Write the password down, then press Enter. '
 	read -r -t 300
 }
 
 open_shell() {
 	if grep -Eq '^root:[*!]?:|^root:!' /etc/shadow; then
-		pause "Sandi root belum dibuat. Pilih 3 lebih dulu."
+		pause "There is no root password yet. Choose 3 first."
 		return
 	fi
 	clear
-	echo "Masuk sebagai root. Ketik exit untuk kembali."
+	echo "Log in as root. Type exit to return."
 	/bin/login root
 }
 
+gpu=$(gpu_text)
 last=
 while :; do
 	now=$(screen)
 	if [ "$now" != "$last" ]; then
-		clear
-		printf '%s\n\n  Pilihan: ' "$now"
+		# Layar dibersihkan hanya setelah menu lain; pembaruan angka ditimpa di
+		# tempat agar tidak berkedip.
+		if [ -z "$last" ]; then clear; else printf '\033[H'; fi
+		printf '%s\n' "$now" | sed 's/$/\x1b[K/'
+		printf '\033[J'
 		last=$now
 	fi
 	key=
@@ -132,7 +183,7 @@ while :; do
 		case $key in
 		1) last= ;;
 		2)
-			confirm "Kembalikan jaringan ke DHCP?" && reset_network
+			confirm "Reset the network to DHCP?" && reset_network
 			last=
 			;;
 		3)
@@ -140,15 +191,15 @@ while :; do
 			last=
 			;;
 		4)
-			open_shell
-			last=
-			;;
-		7)
 			reset_web_password
 			last=
 			;;
-		5) confirm "Restart sekarang?" && systemctl reboot && sleep 60 || last= ;;
-		6) confirm "Matikan sekarang?" && systemctl poweroff && sleep 60 || last= ;;
+		5)
+			open_shell
+			last=
+			;;
+		6) confirm "Reboot now?" && systemctl reboot && sleep 60 || last= ;;
+		7) confirm "Shut down now?" && systemctl poweroff && sleep 60 || last= ;;
 		esac
 	elif [ $? -le 128 ]; then
 		# Terminal tertutup; biarkan getty memulai ulang layar ini.

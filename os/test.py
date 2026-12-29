@@ -34,6 +34,7 @@ os.makedirs(WORK, exist_ok=True)
 ISO = glob.glob(f"{IMAGES}/monolithos-*.iso")[0]
 VERSION = re.search(r"monolithos-(.+?)-x86_64\.iso", ISO).group(1)
 PASSWORD, NEW_PASSWORD = "rahasia-uji-1", "rahasia-uji-2"
+MENU = r"listed IP Address\."  # baris penutup layar konsol
 
 QEMU = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "2", "-m", "3072",
         "-display", "none", "-vga", "std", "-no-reboot"]
@@ -315,15 +316,15 @@ def screens(firmware):
 
 
 def login_shell(vm, password):
-    vm.send("4")
+    vm.send("5")
     vm.expect("Password:", 30)
     vm.send(password + "\r")
     vm.expect("# ", 30)
 
 
 def shut_down(vm):
-    vm.send("6")
-    vm.expect("ya:", 30)
+    vm.send("7")
+    vm.expect("to confirm:", 30)
     vm.send("y")
     vm.wait_exit(120)
 
@@ -351,11 +352,11 @@ def wizard():
         vm.wait_exit(180)
 
     with VM("wizard-konsol", drive("sata", disk, True) + uefi("wizard") + nic("e1000", WEB)) as vm:
-        vm.expect("Pilihan:", 180)
+        vm.expect(MENU, 180)
         vm.pos = 0
         vm.expect(re.escape(f"Granite v{VERSION}"), 30)
         vm.expect(r"10\.0\.2\.15", 90)
-        vm.expect("Pilihan:", 30)
+        vm.expect(MENU, 30)
         time.sleep(3)
         vm.screenshot("konsol")
         web_check(setup=True)
@@ -364,25 +365,25 @@ def wizard():
                 "echo hasil=$(findmnt -no FSTYPE /)-$(findmnt -no FSTYPE /DATA)-$(systemctl is-active docker)\r")
         vm.expect("hasil=squashfs-ext4-active", 180)
         vm.send("exit\r")
-        vm.expect("Pilihan:", 30)
+        vm.expect(MENU, 30)
         vm.send("3")
-        vm.expect("baru", 30)
+        vm.expect("New root password", 30)
         vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Ulangi", 30)
+        vm.expect("Repeat the password", 30)
         vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Sandi root diubah", 30)
-        vm.expect("Pilihan:", 30)
+        vm.expect("Root password changed", 30)
+        vm.expect(MENU, 30)
         shut_down(vm)
 
     # Boot lewat BIOS: sandi baru harus bertahan.
     with VM("wizard-bios", drive("sata", disk, True) + nic("e1000", WEB)) as vm:
-        vm.expect("Pilihan:", 180)
+        vm.expect(MENU, 180)
         web_check(setup=False)
         login_shell(vm, NEW_PASSWORD)
         vm.send("echo hasil=$(id -u)\r")
         vm.expect("hasil=0", 30)
         vm.send("exit\r")
-        vm.expect("Pilihan:", 30)
+        vm.expect(MENU, 30)
         shut_down(vm)
 
 
@@ -403,7 +404,7 @@ def self_test(name, args, second):
         wanted = REQUIRED | ({"boot-kedua", "bertahan-etc", "bertahan-var", "bertahan-docker", "bertahan-machine-id"} if second else {"boot-pertama"})
         assert wanted <= set(results), f"uji tidak lengkap: {sorted(wanted - set(results))}"
         vm.pos = 0  # layar konsol bisa tergambar sesudah uji mandiri selesai
-        vm.expect("Pilihan:", 60)
+        vm.expect(MENU, 60)
         vm.wait_exit(120)
 
 
@@ -477,7 +478,7 @@ def upload_update(browser, package):
 def rebooted(vm):
     """Tunggu boot berikutnya sampai layar konsol muncul lagi."""
     vm.expect(r"sistem A\)", 240)
-    vm.expect("Pilihan:", 240)
+    vm.expect(MENU, 240)
 
 
 def running_slot(vm):
@@ -488,7 +489,7 @@ def running_slot(vm):
             "$(grep -o 'root=PARTUUID=[^ ]*' /proc/cmdline | cut -d= -f2-) -o device))\r")
     slot = int(vm.expect(r"slot=\s*(\d+)", 60).group(1))
     vm.send("exit\r")
-    vm.expect("Pilihan:", 30)
+    vm.expect(MENU, 30)
     return slot
 
 
@@ -564,13 +565,13 @@ def features():
                         image, VERSION, target], check=True)
 
     with VM("fitur", drive("virtio", disk, True) + extra + nic("virtio-net-pci", FEATURE_PORTS), reboot=True) as vm:
-        vm.expect("Pilihan:", 240)
+        vm.expect(MENU, 240)
         vm.send("3")
-        vm.expect("baru", 30)
+        vm.expect("New root password", 30)
         vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Ulangi", 30)
+        vm.expect("Repeat the password", 30)
         vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Sandi root diubah", 30)
+        vm.expect("Root password changed", 30)
         web_check(setup=True)
         browser = signed_in()
         raid = check_disks(browser)
@@ -601,8 +602,8 @@ def features():
         assert running_slot(vm) == 4, "seharusnya berjalan di sistem B"
         time.sleep(45)  # layanan web menetapkan sistem baru sesudah 30 detik
         vm.skip()
-        vm.send("5")
-        vm.expect("ya:", 30)
+        vm.send("6")
+        vm.expect("to confirm:", 30)
         vm.send("y")
         rebooted(vm)
         assert running_slot(vm) == 4, "sistem B tidak tetap sesudah restart"
