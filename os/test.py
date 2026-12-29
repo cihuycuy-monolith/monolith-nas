@@ -362,6 +362,7 @@ def wizard():
         vm.expect(MENU, 30)
         time.sleep(3)
         vm.screenshot("konsol")
+        assert b"x1b" not in vm.text(), "kode escape tercetak di layar konsol"
         web_check(setup=True)
         login_shell(vm, PASSWORD)
         vm.send("for i in $(seq 60); do systemctl is-active -q docker && break; sleep 2; done; "
@@ -728,6 +729,7 @@ def upgrade():
         vm.send("1")
         vm.expect(MENU, 60)
         vm.screenshot("konsol-sesudah-update")
+        assert b"x1b" not in vm.text()[vm.pos - 2000:], "kode escape tercetak di layar konsol"
         vm.send("3")
         vm.expect("New root password", 30)
         vm.send(NEW_PASSWORD + "\r")

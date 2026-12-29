@@ -174,7 +174,8 @@ while :; do
 		# Layar dibersihkan hanya setelah menu lain; pembaruan angka ditimpa di
 		# tempat agar tidak berkedip.
 		if [ -z "$last" ]; then clear; else printf '\033[H'; fi
-		printf '%s\n' "$now" | sed 's/$/\x1b[K/'
+		# printf bawaan bash; sed BusyBox tidak mengenal \x1b.
+		while IFS= read -r line; do printf '%s\033[K\n' "$line"; done <<<"$now"
 		printf '\033[J'
 		last=$now
 	fi
