@@ -52,6 +52,7 @@ import {
   TrashEmptyIcon,
   TrashFullIcon,
 } from '../icons/MonolithIcons';
+import { FolderPicker } from './FolderPicker';
 import { FilePreviewModal } from './FilePreviewModal';
 
 const FINDER_DRAG_MIME = 'application/x-monolith-finder-items';
@@ -315,6 +316,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
   const trashHasItems = effectiveTrashCount > 0;
 
   const homeLocationLabel = isAdmin ? t('finder.home') : user.displayName || user.username;
+  const sourceKey = scope === 'disk' && diskId ? `disk:${diskId}` : 'personal';
   const rootDisplayLabel =
     scope === 'personal' ? homeLocationLabel : activeDisk?.label || 'Disk Partition';
 
@@ -460,7 +462,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
           srcDiskId: diskId,
           destScope,
           destDiskId,
-          destPath: transferPath.trim(),
+          destPath: transferPath,
         }),
       });
       setModalMode(null);
@@ -1866,49 +1868,26 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                     ? t('finder.moveTitle', { count: selected.length })
                     : t('finder.copyTitle', { count: selected.length })}
                 </h3>
-                <div className="space-y-3">
-                  <div>
-                    <label htmlFor="transfer-scope" className="block text-xs text-neutral-500 mb-1">
-                      {t('finder.destinationLocation')}
-                    </label>
-                    <select
-                      id="transfer-scope"
-                      value={transferTargetKey}
-                      onChange={(e) => setTransferTargetKey(e.target.value)}
-                      className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm"
-                    >
-                      <option value="personal">{homeLocationLabel}</option>
-                      {isAdmin &&
-                        disks
-                          .filter((d) => !d.readOnly)
-                          .map((d) => (
-                            <option key={d.id} value={`disk:${d.id}`}>
-                              {t('finder.diskPrefix', { label: d.label, fsType: d.fsType })}
-                            </option>
-                          ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="transfer-path" className="block text-xs text-neutral-500 mb-1">
-                      {t('finder.subfolderPath')}
-                    </label>
-                    <input
-                      id="transfer-path"
-                      type="text"
-                      value={transferPath}
-                      onChange={(e) => setTransferPath(e.target.value)}
-                      placeholder={t('finder.subfolderPlaceholder')}
-                      className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
+                <FolderPicker
+                  homeLabel={homeLocationLabel}
+                  disks={isAdmin ? disks.filter((d) => !d.readOnly) : []}
+                  location={transferTargetKey}
+                  path={transferPath}
+                  onChange={(location, folder) => {
+                    setTransferTargetKey(location);
+                    setTransferPath(folder);
+                  }}
+                  excluded={{ location: sourceKey, paths: selected }}
+                />
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => setModalMode(null)} className="rounded-lg px-3 py-1.5 text-xs">
                     {t('settings.cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                    data-testid="transfer-submit"
+                    disabled={transferMode === 'move' && transferTargetKey === sourceKey && transferPath === relPath}
+                    className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
                   >
                     {transferMode === 'move' ? t('finder.moveHere') : t('finder.copyHere')}
                   </button>
