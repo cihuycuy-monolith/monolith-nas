@@ -35,6 +35,9 @@ ISO = glob.glob(f"{IMAGES}/monolithos-*.iso")[0]
 VERSION = re.search(r"monolithos-(.+?)-x86_64\.iso", ISO).group(1)
 PASSWORD, NEW_PASSWORD = "rahasia-uji-1", "rahasia-uji-2"
 MENU = r"listed IP Address\."  # baris penutup layar konsol
+# ISO rilis sebelumnya, untuk menguji pembaruan .monas dari pemasangan yang sudah ada.
+OLD_ISO = os.environ.get("OLD_ISO", "")
+OLD_MENU = r"Pilihan:"
 
 QEMU = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "2", "-m", "3072",
         "-display", "none", "-vga", "std", "-no-reboot"]
@@ -625,8 +628,121 @@ def features():
         shut_down(vm)
 
 
+UPGRADE_PORTS = WEB + ",hostfwd=tcp:127.0.0.1:18088-:8088,hostfwd=tcp:127.0.0.1:18521-:21000"
+
+
+def upload_file(browser, folder, name, content):
+    boundary = "monolith-uji-berkas"
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n").encode() + content + f"\r\n--{boundary}--\r\n".encode()
+    status, _, text = browser.request(f"https://127.0.0.1:18443/api/files/upload?scope=personal&path={folder}",
+                                      raw=(body, f"multipart/form-data; boundary={boundary}"), timeout=120)
+    assert status in (200, 201), f"unggah {name}: {status} {text[:200]}"
+
+
+def media_samples():
+    """Contoh berkas yang tidak bisa dibuka peramban tanpa bantuan server."""
+    folder = f"{WORK}/media"
+    os.makedirs(folder, exist_ok=True)
+    with open(f"{folder}/teks.srt", "w") as f:
+        f.write("1\n00:00:00,000 --> 00:00:01,000\nsubtitle tertanam\n")
+
+    def ffmpeg(*args):
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args], check=True, cwd=folder)
+
+    colour = ["-f", "lavfi", "-i", "color=c=orange:s=128x96:d=1"]
+    ffmpeg(*colour, "-i", "teks.srt", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:s", "srt", "film.mkv")
+    ffmpeg(*colour, "-frames:v", "1", "gambar.tiff")
+    ffmpeg(*colour, "-frames:v", "1", "gambar.png")
+    ffmpeg("-f", "lavfi", "-i", "sine=d=1", "-c:a", "ac3", "nada.ac3")
+    subprocess.run(["heif-enc", "gambar.png", "-o", "gambar.heic"], check=True, cwd=folder, capture_output=True)
+    samples = {}
+    for name in ("film.mkv", "gambar.tiff", "gambar.heic", "nada.ac3"):
+        with open(f"{folder}/{name}", "rb") as f:
+            samples[name] = f.read()
+    samples["film.id.srt"] = b"1\n00:00:00,000 --> 00:00:01,000\nsubtitle luar\n"
+    return samples
+
+
+def check_media(browser):
+    for name, content in media_samples().items():
+        upload_file(browser, "Documents", name, content)
+    base = "https://127.0.0.1:18443/api/files/"
+    for name, kind in (("gambar.tiff", "image/jpeg"), ("gambar.heic", "image/jpeg"), ("nada.ac3", "audio/mp4")):
+        status, headers, text = browser.request(f"{base}download?path=Documents/{name}", timeout=120)
+        assert status == 200 and headers["Content-Type"].startswith(kind), f"{name}: {status} {text[:200]}"
+    tracks = {t["id"] for t in browser.api("/api/files/subtitles?path=Documents/film.mkv")["tracks"]}
+    assert {"file:film.id.srt", "stream:0"} <= tracks, f"daftar subtitle: {tracks}"
+    for track, words in (("file:film.id.srt", "subtitle luar"), ("stream:0", "subtitle tertanam")):
+        status, _, text = browser.request(f"{base}subtitle?path=Documents/film.mkv&track={track}", timeout=120)
+        assert status == 200 and text.startswith("WEBVTT") and words in text, f"{track}: {status} {text[:200]}"
+
+
+def upgrade():
+    """Pasang rilis lama, pakai sebentar, lalu perbarui dengan .monas versi ini."""
+    old = f"{WORK}/lama"
+    os.makedirs(old, exist_ok=True)
+    subprocess.run(["xorriso", "-osirrox", "on", "-indev", OLD_ISO, "-extract", "/boot/bzImage", f"{old}/bzImage",
+                    "-extract", "/boot/initramfs.cpio.gz", f"{old}/initramfs"], check=True, capture_output=True)
+    disk = new_disk("upgrade")
+    cd = ["-drive", f"file={OLD_ISO},if=none,id=cd,format=raw,media=cdrom,readonly=on",
+          "-device", "ide-cd,drive=cd,bus=ide.1"]
+    append = "monolith.live console=ttyS0 quiet systemd.show_status=false monolith.autoinstall=/dev/vda"
+    with VM("upgrade-pasang", cd + drive("virtio", disk)
+            + ["-kernel", f"{old}/bzImage", "-initrd", f"{old}/initramfs", "-append", append]) as vm:
+        assert vm.expect("MONOLITH-INSTALL-(OK|GAGAL)", 600).group(1) == b"OK", "installer rilis lama gagal"
+        vm.wait_exit(180)
+
+    package = f"{WORK}/baru.monas"  # dibuat oleh features()
+    with VM("upgrade", drive("virtio", disk, True) + nic("virtio-net-pci", UPGRADE_PORTS), reboot=True) as vm:
+        vm.expect(OLD_MENU, 240)
+        web_check(setup=True)
+        browser = signed_in()
+        browser.api("/api/files/create-text", {"parentPath": "Documents", "name": "sebelum.txt", "content": "lama"}, 201)
+        check_app(browser)
+        vm.skip()
+        upload_update(browser, package)
+        rebooted(vm)
+        browser = eventually("masuk sesudah pembaruan", signed_in)
+        assert browser.api("/api/system/info")["version"] == VERSION, "versi tidak berubah"
+        listing = json.dumps(browser.api("/api/files/list?path=Documents"))
+        assert "sebelum.txt" in listing, "berkas hilang sesudah pembaruan"
+        eventually("aplikasi hidup sesudah pembaruan",
+                   lambda: "nginx" in browser.request("http://127.0.0.1:18088/")[2].lower(), 180)
+        print("  akun, berkas, dan aplikasi lama utuh: beres", flush=True)
+
+        app = next(a for a in browser.api("/api/apps/installed")["apps"] if a["slug"] == "uji-web")
+        assert app.get("proxyPort") == 21000, f"port jendela: {app.get('proxyPort')}"
+        eventually("aplikasi tampil lewat port jendela",
+                   lambda: "nginx" in browser.request("https://127.0.0.1:18521/")[2].lower(), 60)
+        assert "nginx" not in Browser().request("https://127.0.0.1:18521/")[2].lower(), "port jendela tanpa login"
+        config = browser.api(f"/api/apps/installed/{app['id']}/config")["config"]
+        assert "8088" in json.dumps(config["ports"]), config
+        print("  app di dalam jendela dan pengaturan aplikasi: beres", flush=True)
+        check_media(browser)
+        print("  subtitle dan format foto/musik: beres", flush=True)
+        print("  daya:", json.dumps(browser.api("/api/activity/hardware"))[:600], flush=True)
+
+        time.sleep(45)  # sistem baru ditetapkan sesudah 30 detik
+        vm.skip()
+        vm.send("1")
+        vm.expect(MENU, 60)
+        vm.screenshot("konsol-sesudah-update")
+        vm.send("3")
+        vm.expect("New root password", 30)
+        vm.send(NEW_PASSWORD + "\r")
+        vm.expect("Repeat the password", 30)
+        vm.send(NEW_PASSWORD + "\r")
+        vm.expect("Root password changed", 30)
+        vm.expect(MENU, 30)
+        assert running_slot(vm) == 4, "seharusnya berjalan di sistem B"
+        browser.api("/api/system/shutdown", {})
+        vm.wait_exit(180)
+        print("  shutdown dari web tanpa sandi: beres", flush=True)
+
+
 RESULTS = []
-DEADLINE = time.time() + 80 * 60
+DEADLINE = time.time() + 95 * 60
 
 
 def run(name, function, *args):
@@ -656,6 +772,8 @@ run("layar bios", screens, "bios")
 run("layar uefi", screens, "uefi")
 run("wizard", wizard)
 run("fitur: disk, RAID, backup, aplikasi, port, update, reset", features)
+if OLD_ISO:
+    run("update dari rilis sebelumnya lewat .monas", upgrade)
 # (kontroler disk, kartu jaringan, boot kedua lewat UEFI): mewakili PC, server, dan VM.
 # MegaRAID tidak diuji: emulasi megasas di QEMU 7.2 ke atas gagal membaca disk
 # (https://gitlab.com/qemu-project/qemu/-/issues/1888).

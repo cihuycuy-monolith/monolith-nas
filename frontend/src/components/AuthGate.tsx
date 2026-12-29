@@ -15,7 +15,7 @@ interface AuthGateProps {
 export const AuthGate: React.FC<AuthGateProps> = ({
   mode,
   systemName,
-  installerVersion = '1.2.3',
+  installerVersion = '1.3.0',
   installerDownloadAvailable = false,
   onAuthenticated,
 }) => {
@@ -30,7 +30,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [downloadingInstaller, setDownloadingInstaller] = useState(false);
   const [error, setError] = useState('');
 
-  const monasPackageFilename = `Monolith-v${installerVersion || '1.2.3'}.monas`;
+  const monasPackageFilename = `Monolith-v${installerVersion || '1.3.0'}.monas`;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

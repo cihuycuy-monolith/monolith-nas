@@ -50,11 +50,30 @@ for (const app of ['finder', 'photos', 'videos', 'music', 'backup', 'activity', 
   await page.getByTestId(`dock-app-${app}`).click();
   await shot(`4-${app}`);
 }
-for (const section of ['appearance', 'users', 'storage', 'network', 'update', 'system', 'about']) {
+for (const section of ['appearance', 'users', 'apps', 'storage', 'network', 'update', 'system', 'about']) {
   const nav = page.getByTestId(`settings-nav-${section}`);
   if (await nav.count()) { await nav.click(); await shot(`5-settings-${section}`); }
 }
 const about = await page.getByTestId('about-monolith-card').innerText();
+
+// Tampilan baru 1.3.0.
+await open();
+await page.getByTestId('monolith-brand-trigger').click();
+await shot('6-menu-tentang');
+await open();
+await page.getByTestId('control-panel-trigger').click();
+await page.getByTestId('panel-user-toggle').click();
+await page.getByTestId('panel-shutdown-btn').click();
+await page.getByTestId('shutdown-confirm-modal').waitFor();
+await shot('7-shutdown');
+await open();
+await page.getByTestId('dock-app-finder').click();
+await page.getByText('Documents', { exact: true }).last().dblclick();
+await page.getByText('catatan.txt').first().click();
+await shot('8-terpilih');
+await page.getByRole('button', { name: /copy to/i }).first().click();
+await page.getByTestId('folder-picker').waitFor();
+await shot('9-pilih-folder');
 
 // Keluar lalu masuk lagi lewat formulir sungguhan.
 await page.context().clearCookies();
@@ -65,7 +84,7 @@ await page.locator('button[type=submit]').click();
 await page.getByTestId('desktop-dock').waitFor();
 await browser.close();
 console.log('Jawaban API >= 400:', JSON.stringify([...new Set(failed)]));
-if (!about.includes('MonolithOS Granite') || !about.includes('1.2.3')) throw new Error(`About salah: ${about}`);
+if (!about.includes('MonolithOS Granite') || !about.includes('1.3.0')) throw new Error(`About salah: ${about}`);
 if (errors.length) throw new Error(errors.join('\n'));
 if (failed.some((f) => f.startsWith('5') || f.startsWith('404'))) throw new Error('ada API yang belum ditangani');
 console.log('OK');

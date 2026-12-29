@@ -32,7 +32,7 @@ import (
 	"time"
 )
 
-var version = "1.2.3"
+var version = "1.3.0"
 
 type server struct {
 	data  string // akar data (/DATA)

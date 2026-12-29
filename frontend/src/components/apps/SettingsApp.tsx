@@ -1106,7 +1106,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">{t('settings.debianInstaller')}</p>
                   <p className="text-[11px] text-neutral-500 mt-0.5 truncate">
-                    {`Monolith-v${sysInfo.version || '1.2.3'}.monas`}
+                    {`Monolith-v${sysInfo.version || '1.3.0'}.monas`}
                   </p>
                 </div>
                 <button
@@ -1114,7 +1114,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   disabled={downloadingInstaller}
                   data-testid="update-download-installer"
                   onClick={() => {
-                    const filename = `Monolith-v${sysInfo.version || '1.2.3'}.monas`;
+                    const filename = `Monolith-v${sysInfo.version || '1.3.0'}.monas`;
                     setErrorMsg('');
                     setDownloadingInstaller(true);
                     downloadVerifiedFile('/download/monolith-nas-update.monas', filename)
@@ -1135,7 +1135,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   {t('settings.updateFormatsTitle')}
                 </span>
                 <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
-                  v{sysInfo?.version || '1.2.3'}
+                  v{sysInfo?.version || '1.3.0'}
                 </span>
               </div>
 
@@ -1226,7 +1226,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
         )}
 
         {section === 'about' && (() => {
-          const activeVersion = sysInfo?.version || '1.2.3';
+          const activeVersion = sysInfo?.version || '1.3.0';
           const monasPackageFilename = `Monolith-v${activeVersion}.monas`;
           return (
           <div className="space-y-4 max-w-xl">
