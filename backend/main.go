@@ -39,18 +39,18 @@ type server struct {
 	state string // folder keadaan layanan
 	web   string
 	// connected memastikan sebuah folder di diskMount benar-benar disk terpasang.
-	connected   func(dir string) bool
-	networkDir  string
-	store       *store
-	limits      *limiter
-	metrics     *metrics
-	apps        *appCenter
-	backups     *backups
-	listeners   *webServers // nil di dalam uji
-	proxies     appProxies
-	busy        sync.Mutex // satu operasi sistem (reset atau update) pada satu waktu
-	rebooting   atomic.Bool
-	update      updater
+	connected  func(dir string) bool
+	networkDir string
+	store      *store
+	limits     *limiter
+	metrics    *metrics
+	apps       *appCenter
+	backups    *backups
+	listeners  *webServers // nil di dalam uji
+	proxies    appProxies
+	busy       sync.Mutex // satu operasi sistem (reset atau update) pada satu waktu
+	rebooting  atomic.Bool
+	update     updater
 }
 
 // httpError adalah kesalahan yang aman ditampilkan kepada pengguna.

@@ -94,6 +94,15 @@ func (s *server) systemRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/activity/list", s.admin(s.activity))
 
 	mux.HandleFunc("GET /api/storage/overview", s.authed(s.overview))
+	// Ringan (tanpa menghitung isi folder), jadi bisa ditanyakan berulang selagi panel terbuka.
+	mux.HandleFunc("GET /api/storage/drives", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		disks, system, err := scan()
+		if err != nil {
+			return err
+		}
+		writeJSON(w, 200, drivesPayload(disks, system, diskUsage))
+		return nil
+	}))
 }
 
 func (s *server) patchNetwork(w http.ResponseWriter, r *http.Request, req *request) error {
@@ -245,7 +254,13 @@ func (s *server) overview(w http.ResponseWriter, r *http.Request, req *request) 
 				"usedBytes": size, "quotaBytes": u.QuotaBytes})
 		}
 	}
-	writeJSON(w, 200, obj{"storageRoot": s.data, "totalBytes": total, "usedBytes": used, "freeBytes": free, "usagePercent": percent,
+	var drives any
+	if req.user.Role == roleAdmin {
+		if disks, system, err := scan(); err == nil {
+			drives = drivesPayload(disks, system, diskUsage)
+		}
+	}
+	writeJSON(w, 200, obj{"drives": drives, "storageRoot": s.data, "totalBytes": total, "usedBytes": used, "freeBytes": free, "usagePercent": percent,
 		"breakdown":   obj{"usersBytes": dirSize(filepath.Join(s.data, "Users")), "trashBytes": dirSize(s.trashDir())},
 		"currentUser": obj{"usedBytes": mine, "quotaBytes": req.user.QuotaBytes}, "users": users})
 	return nil

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useOnlineStatus } from '../../hooks/usePWAInstall';
 import { useI18n } from '../../i18n/I18nContext';
-import type {
+import type { DrivesOverviewPayload, 
   NetworkTelemetry,
   SafeUser,
   StorageFormatTarget,
@@ -189,8 +189,20 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
     };
   }, [samples]);
 
+  // Disk yang baru dipasang atau dicabut muncul sendiri selagi panel terbuka.
+  const [liveDrives, setLiveDrives] = useState<DrivesOverviewPayload | null>(null);
+  useEffect(() => {
+    if (!isAdmin) return;
+    const load = () => {
+      apiRequest<DrivesOverviewPayload>('/api/storage/drives').then(setLiveDrives).catch(() => {});
+    };
+    load();
+    const timer = window.setInterval(load, 5000);
+    return () => window.clearInterval(timer);
+  }, [isAdmin]);
+
   // Drives vs Disk summary computation
-  const drivesPayload = storageOverview?.drives;
+  const drivesPayload = liveDrives ?? storageOverview?.drives;
   const adminUsedBytes = drivesPayload ? drivesPayload.formattedUsedBytes : (storageOverview?.usedBytes ?? 0);
   const adminTotalBytes = drivesPayload ? drivesPayload.formattedTotalBytes : (storageOverview?.totalBytes ?? 0);
   const adminPct = adminTotalBytes > 0 ? Math.min(100, Math.round((adminUsedBytes / adminTotalBytes) * 1000) / 10) : 0;
@@ -521,7 +533,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                   <div className="p-2.5 space-y-2 max-h-[240px] overflow-y-auto no-scrollbar">
                     {(drivesPayload?.items || []).map((item) => {
                       const pct =
-                        item.isFormatted && item.totalBytes > 0
+                        item.mounted && item.totalBytes > 0
                           ? Math.min(100, Math.round((item.usedBytes / item.totalBytes) * 1000) / 10)
                           : 0;
                       return (
@@ -545,7 +557,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                             </div>
 
                             {item.isFormatted ? (
-                              <span className="text-[11px] font-mono tabular-nums text-neutral-700 dark:text-neutral-300 shrink-0">
+                              item.mounted && <span className="text-[11px] font-mono tabular-nums text-neutral-700 dark:text-neutral-300 shrink-0">
                                 {pct}%
                               </span>
                             ) : (
@@ -574,7 +586,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                             )}
                           </div>
 
-                          {item.isFormatted ? (
+                          {item.isFormatted && item.mounted ? (
                             <>
                               <div
                                 data-testid={`panel-drive-bar-${item.partName || item.diskName}`}
@@ -591,9 +603,12 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                               </div>
                             </>
                           ) : (
-                            <p className="text-[11px] font-mono tabular-nums text-neutral-600 dark:text-neutral-400">
-                              {t('storage.totalCapacity')}: {formatBytes(item.sizeBytes)}
-                            </p>
+                            <>
+                              <div className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800" />
+                              <p className="text-[11px] font-mono tabular-nums text-neutral-600 dark:text-neutral-400">
+                                {t('storage.totalCapacity')}: {formatBytes(item.sizeBytes)}
+                              </p>
+                            </>
                           )}
                         </div>
                       );
