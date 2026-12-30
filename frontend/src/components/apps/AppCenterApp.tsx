@@ -225,12 +225,20 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
     });
   };
 
+  // Detail selalu mulai dari atas; kembali ke daftar mengembalikan posisi gulir.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const listScroll = useRef(0);
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = selectedId ? 0 : listScroll.current;
+  }, [selectedId]);
+
   const selectedApp = catalogApps.find((app) => app.id === selectedId) || null;
   const closeDetail = () => {
     setSelectedId(null);
     setConfiguringApp(null);
   };
   const openDetail = (item: CatalogAppItem, customize = false) => {
+    listScroll.current = scrollRef.current?.scrollTop || 0;
     setSelectedId(item.id);
     setConfiguringApp(null);
     if (customize) openInstallConfig(item);
@@ -504,7 +512,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
       </div>
 
       {/* Main Scroll Area */}
-      <div className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-5 space-y-4">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-5 space-y-4">
         {actionError && (
           <div
             role="alert"

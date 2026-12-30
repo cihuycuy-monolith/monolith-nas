@@ -689,6 +689,11 @@ def check_new_installs(browser):
     apps = catalog["apps"]
     print(f"  katalog: {len(apps)} aplikasi, galat {catalog['syncError']}", flush=True)
     assert len(apps) >= 150 and not catalog["syncError"], "katalog bawaan tidak lengkap"
+    drives = browser.api("/api/storage/drives")
+    home = next((d for d in drives["items"] if d["label"] == "Home"), None)
+    assert home and home["totalBytes"] > 0 and drives["formattedTotalBytes"] >= home["totalBytes"], drives
+    assert not any(d["fsType"] == "swap" or d["label"].startswith("MONOSYS") for d in drives["items"]), drives
+    print("  panel drives:", [d["label"] for d in drives["items"]], flush=True)
     for word in ("syncthing",):
         item = next((a for a in apps if a["slug"] == word), None)
         assert item, f"{word} tidak ada di katalog"
