@@ -62,7 +62,7 @@ export default function App() {
   const [bootLoading, setBootLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [installerDownloadAvailable, setInstallerDownloadAvailable] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.3.0');
+  const [appVersion, setAppVersion] = useState('1.3.1');
   const [user, setUser] = useState<SafeUser | null>(null);
   const [systemName, setSystemName] = useState('MONOLITH');
   const [language, setLanguage] = useState<SystemLanguageCode>('en-US');

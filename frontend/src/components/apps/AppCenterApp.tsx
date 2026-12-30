@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
-  Box,
-  ExternalLink,
-  Globe,
+  ChevronLeft,
   RefreshCw,
   Search,
   Store,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react';
+import { StoreDetail, StoreHome, StoreList } from './AppStoreViews';
 import { useI18n } from '../../i18n/I18nContext';
 import type {
   AppCatalogSourceItem,
@@ -31,30 +28,6 @@ interface AppCenterAppProps {
 }
 
 type AppCenterTab = 'store' | 'sources';
-
-const CatalogIcon: React.FC<{ iconUrl?: string; isDocker?: boolean }> = ({
-  iconUrl,
-  isDocker = true,
-}) => {
-  const [failed, setFailed] = useState(false);
-  return (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900">
-      {iconUrl && !failed ? (
-        <img
-          src={iconUrl}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover p-1"
-        />
-      ) : isDocker ? (
-        <Box className="w-5 h-5 text-neutral-600 dark:text-neutral-300" />
-      ) : (
-        <Globe className="w-5 h-5 text-neutral-600 dark:text-neutral-300" />
-      )}
-    </div>
-  );
-};
 
 export const AppCenterApp: React.FC<AppCenterAppProps> = ({
   user,
@@ -77,7 +50,8 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
 
-  // Install configuration modal for a Docker catalog app
+  // Halaman detail aplikasi dan formulir instal kustom di dalamnya
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [configuringApp, setConfiguringApp] = useState<CatalogAppItem | null>(null);
   const [cfgWebPort, setCfgWebPort] = useState('');
   const [cfgWebPath, setCfgWebPath] = useState('/');
@@ -199,28 +173,23 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
     );
   };
 
-  const handleInstallDockerApp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!configuringApp) return;
+  // custom = null berarti memakai pengaturan bawaan dari toko.
+  const install = async (item: CatalogAppItem, custom: Record<string, unknown> | null) => {
     setSubmittingInstall(true);
     setActionError('');
     try {
-      const parsedWebPort = cfgWebPort.trim() ? Number.parseInt(cfgWebPort.trim(), 10) : null;
       const res = await apiRequest<{ jobId: string; app: InstalledAppItem }>('/api/apps/docker/install', {
         method: 'POST',
         body: JSON.stringify({
-          slug: configuringApp.slug,
-          catalogAppId: configuringApp.id,
-          name: configuringApp.name,
-          description: configuringApp.description,
-          iconUrl: configuringApp.iconUrl,
-          category: configuringApp.category,
-          rawComposeYaml: configuringApp.rawComposeYaml,
-          webPort: parsedWebPort && Number.isFinite(parsedWebPort) ? parsedWebPort : null,
-          webPath: cfgWebPath.trim() || '/',
-          ports: cfgPorts,
-          volumes: cfgVolumes,
-          envs: cfgEnvs,
+          slug: item.slug,
+          catalogAppId: item.id,
+          name: item.name,
+          description: item.tagline || item.description,
+          iconUrl: item.iconUrl,
+          category: item.category,
+          webPort: item.webPort,
+          webPath: item.webPath || '/',
+          ...custom,
         }),
       });
       setConfiguringApp(null);
@@ -241,6 +210,39 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
     } finally {
       setSubmittingInstall(false);
     }
+  };
+
+  const handleInstallDockerApp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!configuringApp) return;
+    const port = Number.parseInt(cfgWebPort.trim(), 10);
+    void install(configuringApp, {
+      webPort: Number.isFinite(port) ? port : null,
+      webPath: cfgWebPath.trim() || '/',
+      ports: cfgPorts,
+      volumes: cfgVolumes,
+      envs: cfgEnvs,
+    });
+  };
+
+  const selectedApp = catalogApps.find((app) => app.id === selectedId) || null;
+  const closeDetail = () => {
+    setSelectedId(null);
+    setConfiguringApp(null);
+  };
+  const openDetail = (item: CatalogAppItem, customize = false) => {
+    setSelectedId(item.id);
+    setConfiguringApp(null);
+    if (customize) openInstallConfig(item);
+  };
+
+  const storeProps = {
+    isAdmin,
+    busy: submittingInstall || activeJob?.status === 'running',
+    installed: installedBySlug,
+    onSelect: (item: CatalogAppItem) => openDetail(item),
+    onInstall: (item: CatalogAppItem) => void install(item, null),
+    onOpen: onOpenInstalledApp,
   };
 
   const handleAddSourceUrl = async (e: React.FormEvent) => {
@@ -320,350 +322,12 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
     }
   };
 
-  return (
-    <div className="flex h-full flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 select-none overflow-hidden">
-      {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 px-5 py-3.5 shrink-0">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <Store className="w-4 h-4 text-neutral-700 dark:text-neutral-300 shrink-0" />
-            <h1 className="text-sm font-semibold tracking-tight truncate">{t('app.app_center')}</h1>
-          </div>
-          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
-            {t('appCenter.subtitle')}
-          </p>
-        </div>
-
-      </header>
-
-      {/* Sub-Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-5 py-2 shrink-0">
-        <div className="flex items-center gap-1">
-          {(
-            [
-              { id: 'store' as AppCenterTab, label: t('appCenter.storeTab') },
-              { id: 'sources' as AppCenterTab, label: t('appCenter.sourcesTab') },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              data-testid={`appcenter-tab-${item.id}`}
-              onClick={() => setTab(item.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                tab === item.id
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
-          {dockerHealth
-            ? dockerHealth.available
-              ? `Docker · ${dockerHealth.mode === 'debian_helper' ? 'Ready' : dockerHealth.mode}`
-              : t('appCenter.dockerInactive')
-            : '...'}
-        </span>
-      </div>
-
-      {/* Main Scroll Area */}
-      <div className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-5 space-y-4">
-        {actionError && (
-          <div
-            role="alert"
-            className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-900 px-3.5 py-2.5 text-xs text-neutral-900 dark:text-neutral-100"
-          >
-            {actionError}
-          </div>
-        )}
-        {actionMessage && (
-          <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/60 px-3.5 py-2.5 text-xs text-neutral-800 dark:text-neutral-200">
-            {actionMessage}
-          </div>
-        )}
-
-        {/* Active Install Progress Line */}
-        {activeJob && (
-          <div
-            data-testid="appcenter-install-progress"
-            className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/90 dark:bg-neutral-900/70 p-4 space-y-2"
-          >
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium truncate">{activeJob.message}</span>
-              <span className="font-mono tabular-nums font-semibold shrink-0">{activeJob.progress}%</span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-              <div
-                className="h-full rounded-full bg-neutral-900 dark:bg-white transition-[width] duration-300"
-                style={{ width: `${activeJob.progress}%` }}
-              />
-            </div>
-            {activeJob.error && (
-              <p className="text-[11px] text-neutral-600 dark:text-neutral-400">{activeJob.error}</p>
-            )}
-          </div>
-        )}
-
-        {tab === 'store' && (
-          <div className="space-y-4">
-            {/* Search & Category Filter */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('appCenter.searchCatalog')}
-                  className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
-                />
-              </div>
-
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                aria-label={t('appCenter.allCategories')}
-                className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
-              >
-                <option value="all">{t('appCenter.allCategories')}</option>
-                {categories
-                  .filter((c) => c !== 'all')
-                  .map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => void loadAll()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 px-3 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 shrink-0"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingCatalog ? 'animate-spin' : ''}`} />
-                <span>{t('activity.refresh')}</span>
-              </button>
-            </div>
-
-            {syncError && catalogApps.length === 0 && (
-              <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50 px-3.5 py-2.5 text-xs text-neutral-600 dark:text-neutral-400">
-                {syncError}
-              </div>
-            )}
-
-            {loadingCatalog ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <div key={n} className="h-32 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 animate-pulse" />
-                ))}
-              </div>
-            ) : filteredCatalog.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 p-10 text-center space-y-3">
-                <Store className="w-8 h-8 mx-auto text-neutral-400" strokeWidth={1.5} />
-                <p className="text-xs text-neutral-600 dark:text-neutral-400 max-w-md mx-auto">
-                  {t('appCenter.noCatalogApps')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setTab('sources')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
-                >
-                  <span>{t('appCenter.sourcesTab')}</span>
-                </button>
-              </div>
-            ) : (
-              <div data-testid="appcenter-catalog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {filteredCatalog.map((item) => {
-                  const installed = installedBySlug.get(item.slug);
-                  return (
-                    <article
-                      key={item.id}
-                      data-testid={`catalog-card-${item.slug}`}
-                      className="flex flex-col justify-between gap-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-4 hover:border-neutral-400 dark:hover:border-neutral-600 transition-colors"
-                    >
-                      <div className="flex items-start gap-3">
-                        <CatalogIcon iconUrl={item.iconUrl} isDocker />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-semibold truncate">{item.name}</h3>
-                            <span className="text-[10px] font-mono text-neutral-500 shrink-0">{item.version}</span>
-                          </div>
-                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                            {item.category} · {item.developer}
-                          </p>
-                        </div>
-                      </div>
-
-                      <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-2 min-h-[32px]">
-                        {item.tagline || item.description}
-                      </p>
-
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-100 dark:border-neutral-900">
-                        <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
-                          {item.webPort ? `:${item.webPort}` : 'Container'}
-                        </span>
-                        {installed ? (
-                          <button
-                            type="button"
-                            onClick={() => onOpenInstalledApp(installed.id)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                            <span>{t('appCenter.openApp')}</span>
-                          </button>
-                        ) : (
-                          isAdmin && (
-                            <button
-                              type="button"
-                              data-testid={`install-catalog-${item.slug}`}
-                              onClick={() => openInstallConfig(item)}
-                              className="rounded-xl bg-neutral-900 dark:bg-white px-3.5 py-1.5 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90"
-                            >
-                              {t('appCenter.install')}
-                            </button>
-                          )
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'sources' && (
-          <div className="space-y-4 max-w-3xl">
-            {isAdmin && (
-              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold">{t('appCenter.addSourceUrl')}</h2>
-                  <div>
-                    <input
-                      ref={zipInputRef}
-                      type="file"
-                      accept=".zip,application/zip"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void handleUploadZipCatalog(file);
-                        e.target.value = '';
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => zipInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{t('appCenter.uploadZip')}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <form onSubmit={handleAddSourceUrl} className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto] gap-2">
-                  <input
-                    type="text"
-                    required
-                    value={newSourceName}
-                    onChange={(e) => setNewSourceName(e.target.value)}
-                    placeholder="CasaOS Store"
-                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
-                  />
-                  <input
-                    type="url"
-                    required
-                    value={newSourceUrl}
-                    onChange={(e) => setNewSourceUrl(e.target.value)}
-                    placeholder="https://casaos-appstore.paodayag.dev/linuxserver.zip"
-                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
-                  />
-                  <button
-                    type="submit"
-                    disabled={addingSource}
-                    className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
-                  >
-                    {t('appCenter.sync')}
-                  </button>
-                </form>
-              </div>
-            )}
-
-            <div className="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-2xl border border-neutral-200 dark:border-neutral-800">
-              {sources.map((src) => (
-                <div key={src.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 text-xs">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{src.name}</span>
-                      <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
-                        {src.appsCount} apps
-                      </span>
-                    </div>
-                    {src.sourceUrl && (
-                      <p className="font-mono text-[11px] text-neutral-500 truncate">{src.sourceUrl}</p>
-                    )}
-                  </div>
-
-                  {isAdmin && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={syncingSourceId === src.id}
-                        onClick={() => void handleSyncSource(src.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
-                      >
-                        <RefreshCw className={`w-3 h-3 ${syncingSourceId === src.id ? 'animate-spin' : ''}`} />
-                        <span>{t('appCenter.sync')}</span>
-                      </button>
-                      {src.id !== 'casaos-linuxserver' && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSource(src.id)}
-                          aria-label={t('finder.delete')}
-                          className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Docker Configure & Install Modal */}
-      {configuringApp &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/60 p-4 text-neutral-900 dark:text-neutral-100"
-            onClick={() => setConfiguringApp(null)}
-          >
-            <form
-              onClick={(e) => e.stopPropagation()}
-              onSubmit={handleInstallDockerApp}
-              className="w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-5 py-3.5">
-                <div className="flex items-center gap-2.5">
-                  <CatalogIcon iconUrl={configuringApp.iconUrl} isDocker />
-                  <div>
-                    <h3 className="text-sm font-semibold">{configuringApp.name}</h3>
-                    <p className="text-[11px] text-neutral-500">{configuringApp.slug}</p>
-                  </div>
-                </div>
-                <button type="button" onClick={() => setConfiguringApp(null)} className="p-1">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+  const configForm = configuringApp && (
+    <form
+      data-testid="appstore-custom-form"
+      onSubmit={handleInstallDockerApp}
+      className="space-y-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 text-xs"
+    >
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block font-medium mb-1">{t('appCenter.webPort')}</label>
@@ -727,7 +391,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                               prev.map((item, i) => (i === idx ? { ...item, hostPath: e.target.value } : item))
                             )
                           }
-                          placeholder="/opt/monolith-nas/appdata/..."
+                          placeholder="/DATA/AppData/..."
                           className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-1.5 font-mono text-xs"
                         />
                         <span className="text-neutral-400">:</span>
@@ -767,28 +431,292 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                     ))}
                   </div>
                 )}
-              </div>
+      <div className="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setConfiguringApp(null)}
+          className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium"
+        >
+          {t('settings.cancel')}
+        </button>
+        <button
+          type="submit"
+          disabled={submittingInstall}
+          className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+        >
+          {submittingInstall ? t('appCenter.installing') : t('appCenter.installNow')}
+        </button>
+      </div>
+    </form>
+  );
 
-              <div className="flex items-center justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800 px-5 py-3.5">
-                <button
-                  type="button"
-                  onClick={() => setConfiguringApp(null)}
-                  className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium"
-                >
-                  {t('settings.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingInstall}
-                  className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
-                >
-                  {submittingInstall ? t('appCenter.installing') : t('appCenter.installNow')}
-                </button>
-              </div>
-            </form>
-          </div>,
-          document.body
+  return (
+    <div className="flex h-full flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 select-none overflow-hidden">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 px-5 py-3.5 shrink-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <Store className="w-4 h-4 text-neutral-700 dark:text-neutral-300 shrink-0" />
+            <h1 className="text-sm font-semibold tracking-tight truncate">{t('app.app_center')}</h1>
+          </div>
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
+            {t('appCenter.subtitle')}
+          </p>
+        </div>
+
+      </header>
+
+      {/* Sub-Navigation Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-5 py-2 shrink-0">
+        <div className="flex items-center gap-1">
+          {(
+            [
+              { id: 'store' as AppCenterTab, label: t('appCenter.storeTab') },
+              { id: 'sources' as AppCenterTab, label: t('appCenter.sourcesTab') },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`appcenter-tab-${item.id}`}
+              onClick={() => {
+                setTab(item.id);
+                closeDetail();
+              }}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                tab === item.id
+                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+          {dockerHealth
+            ? dockerHealth.available
+              ? `Docker · ${dockerHealth.mode === 'debian_helper' ? 'Ready' : dockerHealth.mode}`
+              : t('appCenter.dockerInactive')
+            : '...'}
+        </span>
+      </div>
+
+      {/* Main Scroll Area */}
+      <div className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-5 space-y-4">
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-900 px-3.5 py-2.5 text-xs text-neutral-900 dark:text-neutral-100"
+          >
+            {actionError}
+          </div>
         )}
+        {actionMessage && (
+          <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/60 px-3.5 py-2.5 text-xs text-neutral-800 dark:text-neutral-200">
+            {actionMessage}
+          </div>
+        )}
+
+        {/* Active Install Progress Line */}
+        {activeJob && (
+          <div
+            data-testid="appcenter-install-progress"
+            className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/90 dark:bg-neutral-900/70 p-4 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="font-medium truncate">{activeJob.message}</span>
+              <span className="font-mono tabular-nums font-semibold shrink-0">{activeJob.progress}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+              <div
+                className="h-full rounded-full bg-neutral-900 dark:bg-white transition-[width] duration-300"
+                style={{ width: `${activeJob.progress}%` }}
+              />
+            </div>
+            {activeJob.error && (
+              <p className="text-[11px] text-neutral-600 dark:text-neutral-400">{activeJob.error}</p>
+            )}
+          </div>
+        )}
+
+        {tab === 'store' && selectedApp && (
+          <div className="space-y-5">
+            <button
+              type="button"
+              data-testid="appstore-back"
+              onClick={closeDetail}
+              className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>{t('store.back')}</span>
+            </button>
+            <StoreDetail
+              {...storeProps}
+              app={selectedApp}
+              onCustomize={() => (configuringApp ? setConfiguringApp(null) : openInstallConfig(selectedApp))}
+              customForm={configuringApp ? configForm : null}
+            />
+          </div>
+        )}
+
+        {tab === 'store' && !selectedApp && (
+          <div className="space-y-5">
+            {/* Search & Category Filter */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t('appCenter.searchCatalog')}
+                  className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                />
+              </div>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                aria-label={t('appCenter.allCategories')}
+                className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+              >
+                <option value="all">{t('appCenter.allCategories')}</option>
+                {categories
+                  .filter((c) => c !== 'all')
+                  .map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {syncError && <p className="text-xs text-neutral-600 dark:text-neutral-400">{syncError}</p>}
+
+            {loadingCatalog && catalogApps.length === 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <div key={n} className="h-20 rounded-2xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
+                ))}
+              </div>
+            ) : filteredCatalog.length === 0 ? (
+              <p className="py-10 text-center text-xs text-neutral-500">{t('store.noResults')}</p>
+            ) : (
+              <>
+                {!searchQuery.trim() && selectedCategory === 'all' && <StoreHome {...storeProps} apps={catalogApps} />}
+                <StoreList
+                  {...storeProps}
+                  title={selectedCategory === 'all' ? t('store.allApps') : selectedCategory}
+                  apps={filteredCatalog}
+                />
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === 'sources' && (
+          <div className="space-y-4 max-w-3xl">
+            {isAdmin && (
+              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xs font-semibold">{t('appCenter.addSourceUrl')}</h2>
+                  <div>
+                    <input
+                      ref={zipInputRef}
+                      type="file"
+                      accept=".zip,application/zip"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleUploadZipCatalog(file);
+                        e.target.value = '';
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => zipInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{t('appCenter.uploadZip')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <form onSubmit={handleAddSourceUrl} className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto] gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newSourceName}
+                    onChange={(e) => setNewSourceName(e.target.value)}
+                    placeholder="CasaOS Store"
+                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                  />
+                  <input
+                    type="url"
+                    required
+                    value={newSourceUrl}
+                    onChange={(e) => setNewSourceUrl(e.target.value)}
+                    placeholder="https://example.com/appstore.zip"
+                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={addingSource}
+                    className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+                  >
+                    {t('appCenter.sync')}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-2xl border border-neutral-200 dark:border-neutral-800">
+              {sources.map((src) => (
+                <div key={src.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 text-xs">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">{src.name}</span>
+                      <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
+                        {src.appsCount} apps
+                      </span>
+                    </div>
+                    {src.sourceUrl && (
+                      <p className="font-mono text-[11px] text-neutral-500 truncate">{src.sourceUrl}</p>
+                    )}
+                  </div>
+
+                  {isAdmin && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={syncingSourceId === src.id}
+                        onClick={() => void handleSyncSource(src.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${syncingSourceId === src.id ? 'animate-spin' : ''}`} />
+                        <span>{t('appCenter.sync')}</span>
+                      </button>
+                      {src.id !== 'casaos-official' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSource(src.id)}
+                          aria-label={t('finder.delete')}
+                          className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
 
     </div>
   );

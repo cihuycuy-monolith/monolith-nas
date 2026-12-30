@@ -56,7 +56,7 @@ for (const section of ['appearance', 'users', 'apps', 'storage', 'network', 'upd
 }
 const about = await page.getByTestId('about-monolith-card').innerText();
 
-// Tampilan baru 1.3.0.
+// Tampilan baru 1.3.1.
 await open();
 await page.getByTestId('monolith-brand-trigger').click();
 await shot('6-menu-tentang');
@@ -75,6 +75,22 @@ await page.getByRole('button', { name: /copy to/i }).first().click();
 await page.getByTestId('folder-picker').waitFor();
 await shot('9-pilih-folder');
 
+// App Center: beranda toko, halaman detail, dan instal kustom.
+await open();
+await page.getByTestId('dock-app-app_center').click();
+await page.getByTestId('appcenter-catalog-grid').waitFor();
+await page.waitForTimeout(3000); // ikon dan gambar dari internet
+await shot('10-toko');
+await page.getByTestId('catalog-card-syncthing').locator('button').first().click();
+await page.getByTestId('appstore-detail').waitFor();
+await page.waitForTimeout(3000);
+await shot('11-detail');
+await page.getByTestId('appstore-customize').click();
+await page.getByTestId('appstore-custom-form').waitFor();
+await shot('12-instal-kustom');
+await page.getByTestId('appstore-back').click();
+await page.getByTestId('appcenter-catalog-grid').waitFor();
+
 // Keluar lalu masuk lagi lewat formulir sungguhan.
 await page.context().clearCookies();
 await page.goto(base);
@@ -84,7 +100,7 @@ await page.locator('button[type=submit]').click();
 await page.getByTestId('desktop-dock').waitFor();
 await browser.close();
 console.log('Jawaban API >= 400:', JSON.stringify([...new Set(failed)]));
-if (!about.includes('MonolithOS Granite') || !about.includes('1.3.0')) throw new Error(`About salah: ${about}`);
+if (!about.includes('MonolithOS Granite') || !about.includes('1.3.1')) throw new Error(`About salah: ${about}`);
 if (errors.length) throw new Error(errors.join('\n'));
 if (failed.some((f) => f.startsWith('5') || f.startsWith('404'))) throw new Error('ada API yang belum ditangani');
 console.log('OK');

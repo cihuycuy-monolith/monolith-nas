@@ -23,13 +23,6 @@ import (
 	"monolithos/backend/internal/yaml"
 )
 
-const (
-	defaultCatalogID   = "casaos-linuxserver"
-	defaultCatalogName = "LinuxServer (CasaOS)"
-	defaultCatalogURL  = "https://casaos-appstore.paodayag.dev/linuxserver.zip"
-	maxCatalogBytes    = 45 << 20
-)
-
 type installedApp struct {
 	ID          string `json:"id"`
 	AppType     string `json:"appType"`
@@ -98,7 +91,15 @@ type catalogApp struct {
 	DefaultPorts   []portSpec   `json:"defaultPorts"`
 	DefaultVolumes []volumeSpec `json:"defaultVolumes"`
 	DefaultEnvs    []envSpec    `json:"defaultEnvs"`
-	RawCompose     string       `json:"rawComposeYaml"`
+	Screenshots    []string     `json:"screenshots"`
+	Thumbnail      string       `json:"thumbnail"`
+	Tips           string       `json:"tips"`
+	Website        string       `json:"website"`
+	Repository     string       `json:"repository"`
+	Docs           string       `json:"docs"`
+	Featured       int          `json:"featured,omitempty"`    // urutan di unggulan
+	Recommended    int          `json:"recommended,omitempty"` // urutan di rekomendasi
+	RawCompose     string       `json:"-"`                     // dibaca saat memasang
 }
 
 type installJob struct {
@@ -322,6 +323,7 @@ func parseCatalog(data []byte, source catalogSource) ([]catalogApp, error) {
 		return nil, fail(400, "Invalid CasaOS catalog ZIP.")
 	}
 	apps, seen := []catalogApp{}, map[string]bool{}
+	featured, recommended := appList(archive, "featured-apps.json"), appList(archive, "recommend-list.json")
 	for _, entry := range archive.File {
 		name := strings.ReplaceAll(entry.Name, `\`, "/")
 		base := strings.ToLower(path.Base(name))
@@ -351,6 +353,9 @@ func parseCatalog(data []byte, source catalogSource) ([]catalogApp, error) {
 			continue
 		}
 		root, meta := asMap(doc["x-casaos"]), asMap(service["x-casaos"])
+		if list, _ := root["architectures"].([]any); len(list) > 0 && !slices.Contains(list, any("amd64")) {
+			continue
+		}
 		image := scalar(service["image"])
 		tagline := localized(root["tagline"])
 		app := catalogApp{ID: source.ID + ":" + slug, SourceID: source.ID, SourceName: source.Name, Slug: slug,
@@ -367,6 +372,24 @@ func parseCatalog(data []byte, source catalogSource) ([]catalogApp, error) {
 		}
 		if i := strings.LastIndex(image, ":"); i > strings.LastIndex(image, "/") {
 			app.Version = image[i+1:]
+		}
+		app.Version = first(scalar(root["version"]), app.Version)
+		app.Screenshots = []string{}
+		shots, _ := root["screenshot_link"].([]any)
+		for _, shot := range shots {
+			if link, ok := httpURL(scalar(shot)); ok && len(app.Screenshots) < 8 {
+				app.Screenshots = append(app.Screenshots, link)
+			}
+		}
+		link := func(key string) string {
+			out, _ := httpURL(scalar(root[key]))
+			return out
+		}
+		app.Thumbnail, app.Website, app.Repository, app.Docs = link("thumbnail"), link("website"), link("repo"), link("docs")
+		app.Tips = expand(localized(asMap(root["tips"])["before_install"]), slug)
+		for _, name := range []string{slug, scalar(doc["name"])} {
+			app.Featured = max(app.Featured, featured[appKey(name)])
+			app.Recommended = max(app.Recommended, recommended[appKey(name)])
 		}
 		portText, volumeText, envText := describe(meta["ports"]), describe(meta["volumes"]), describe(meta["envs"])
 		ports, _ := service["ports"].([]any)
@@ -477,6 +500,10 @@ func buildCompose(in installInput, slug, appData string) (text string, webPort *
 		service["ports"] = mapped
 	}
 
+	for _, raw := range services {
+		dropMissingDevices(asMap(raw))
+	}
+
 	base := path.Join(appData, slug)
 	appDataRe := regexp.MustCompile(`^/DATA/AppData/[^/]+/?`)
 	place := func(host string, index int) (string, error) {
@@ -516,6 +543,9 @@ func buildCompose(in installInput, slug, appData string) (text string, webPort *
 				return "", nil, nil, err
 			}
 		}
+		if missingSystemPath(source) {
+			continue
+		}
 		if mode := modes[target]; mode != "" {
 			target += ":" + mode
 		}
@@ -523,6 +553,8 @@ func buildCompose(in installInput, slug, appData string) (text string, webPort *
 	}
 	if len(binds) > 0 {
 		service["volumes"] = binds
+	} else {
+		delete(service, "volumes")
 	}
 	if len(in.Envs) > 0 {
 		env := map[string]any{}
@@ -547,6 +579,37 @@ func buildCompose(in installInput, slug, appData string) (text string, webPort *
 		return "", nil, nil, err
 	}
 	return string(out), webPort, hostPorts, nil
+}
+
+var pathExists = func(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// Aplikasi toko sering menyebut perangkat papan tertentu (mis. Raspberry Pi).
+// Docker menolak memulai kontainer bila perangkatnya tidak ada.
+func dropMissingDevices(service map[string]any) {
+	list, ok := service["devices"].([]any)
+	if !ok {
+		return
+	}
+	kept := []any{}
+	for _, item := range list {
+		host, _, _ := strings.Cut(scalar(item), ":")
+		if !strings.HasPrefix(host, "/dev/") || pathExists(host) {
+			kept = append(kept, item)
+		}
+	}
+	if len(kept) == 0 {
+		delete(service, "devices")
+		return
+	}
+	service["devices"] = kept
+}
+
+// Folder sistem seperti /opt/vc/lib tidak bisa dibuat di sistem baca-saja.
+func missingSystemPath(source string) bool {
+	return (strings.HasPrefix(source, "/opt/") || strings.HasPrefix(source, "/usr/")) && !pathExists(source)
 }
 
 func udpSuffix(protocol string) string {
@@ -640,11 +703,15 @@ func (s *server) catalogSources() []catalogSource {
 	out := []catalogSource{}
 	s.store.view(func(db *database) {
 		for _, c := range db.Catalogs {
-			out = append(out, *c)
+			if c.ID != retiredCatalogID {
+				out = append(out, *c)
+			}
 		}
 	})
 	if !slices.ContainsFunc(out, func(c catalogSource) bool { return c.ID == defaultCatalogID }) {
-		out = append([]catalogSource{{ID: defaultCatalogID, Name: defaultCatalogName, SourceType: "url", SourceURL: defaultCatalogURL, CreatedAt: now()}}, out...)
+		builtin := catalogSource{ID: defaultCatalogID, Name: defaultCatalogName, SourceType: "url", SourceURL: defaultCatalogURL, CreatedAt: now()}
+		builtin.AppsCount = officialAppCount()
+		out = append([]catalogSource{builtin}, out...)
 	}
 	return out
 }
@@ -704,7 +771,7 @@ func (s *server) syncCatalog(ctx context.Context, id string) (catalogSource, err
 		}
 		return s.storeCatalog(source, data)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, source.SourceURL, nil)
 	if err != nil {
@@ -718,12 +785,26 @@ func (s *server) syncCatalog(ctx context.Context, id string) (catalogSource, err
 	if response.StatusCode != http.StatusOK {
 		return source, fail(400, "Failed to fetch catalog archive (HTTP "+strconv.Itoa(response.StatusCode)+").")
 	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxCatalogBytes+1))
+	dir := filepath.Dir(s.catalogFile(id))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return source, err
+	}
+	temp, err := os.CreateTemp(dir, "unduh-*.zip")
+	if err != nil {
+		return source, err
+	}
+	defer os.Remove(temp.Name())
+	defer temp.Close()
+	size, err := io.Copy(temp, io.LimitReader(response.Body, maxDownloadBytes+1))
 	if err != nil {
 		return source, fail(400, "Catalog download was interrupted.")
 	}
-	if len(data) > maxCatalogBytes {
-		return source, fail(400, "Downloaded catalog ZIP exceeds 45 MB limit.")
+	if size > maxDownloadBytes {
+		return source, fail(400, "Downloaded catalog ZIP exceeds 600 MB limit.")
+	}
+	data, err := slimCatalog(temp, size)
+	if err != nil {
+		return source, err
 	}
 	return s.storeCatalog(source, data)
 }
@@ -732,15 +813,15 @@ func (s *server) catalogApps() (apps []catalogApp, problem any) {
 	apps = []catalogApp{}
 	seen := map[string]bool{}
 	for _, source := range s.catalogSources() {
-		info, err := os.Stat(s.catalogFile(source.ID))
-		if err != nil {
+		stamp, read, ok := s.catalogData(source.ID)
+		if !ok {
 			continue
 		}
 		s.apps.mu.Lock()
 		cached := s.apps.cache[source.ID]
 		s.apps.mu.Unlock()
-		if !cached.stamp.Equal(info.ModTime()) {
-			data, err := os.ReadFile(s.catalogFile(source.ID))
+		if !cached.stamp.Equal(stamp) {
+			data, err := read()
 			if err == nil {
 				cached.apps, err = parseCatalog(data, source)
 			}
@@ -748,7 +829,7 @@ func (s *server) catalogApps() (apps []catalogApp, problem any) {
 				problem = "Failed to read catalog " + source.Name
 				continue
 			}
-			cached.stamp = info.ModTime()
+			cached.stamp = stamp
 			s.apps.mu.Lock()
 			s.apps.cache[source.ID] = cached
 			s.apps.mu.Unlock()
@@ -981,17 +1062,8 @@ func (s *server) appRoutes(mux *http.ServeMux) {
 	}))
 
 	mux.HandleFunc("GET /api/apps/catalog", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		var syncError any
-		if _, err := os.Stat(s.catalogFile(defaultCatalogID)); err != nil && r.URL.Query().Get("sync") != "0" && req.user.Role == roleAdmin {
-			if _, err := s.syncCatalog(r.Context(), defaultCatalogID); err != nil {
-				syncError = err.Error()
-			}
-		}
 		apps, problem := s.catalogApps()
-		if syncError == nil {
-			syncError = problem
-		}
-		writeJSON(w, 200, obj{"sources": s.catalogSources(), "apps": apps, "syncError": syncError})
+		writeJSON(w, 200, obj{"sources": s.catalogSources(), "apps": apps, "syncError": problem})
 		return nil
 	}))
 
@@ -1069,7 +1141,7 @@ func (s *server) appRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/apps/catalogs/{id}", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		id := r.PathValue("id")
 		if id == defaultCatalogID {
-			return fail(400, "Default LinuxServer CasaOS catalog cannot be deleted.")
+			return fail(400, "The built-in app store cannot be deleted.")
 		}
 		if _, ok := s.findCatalog(id); !ok {
 			return fail(404, "Catalog source not found.")

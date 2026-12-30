@@ -101,12 +101,12 @@ jobs:
           key: ${{ steps.iso.outputs.cache-primary-key }}
       - name: Ambil ISO rilis sebelumnya untuk uji pembaruan
         run: |
-          curl -sSfL --retry 3 --create-dirs -o "$RUNNER_TEMP/lama/monolithos-1.2.3-x86_64.iso" \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/os-alpha-15/monolithos-1.2.3-x86_64.iso"
+          curl -sSfL --retry 3 --create-dirs -o "$RUNNER_TEMP/lama/monolithos-1.3.0-x86_64.iso" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/os-alpha-18/monolithos-1.3.0-x86_64.iso"
       - name: Uji ISO di QEMU
         timeout-minutes: 120
         run: |
-          export OLD_ISO="$RUNNER_TEMP/lama/monolithos-1.2.3-x86_64.iso"
+          export OLD_ISO="$RUNNER_TEMP/lama/monolithos-1.3.0-x86_64.iso"
           sudo chmod 666 /dev/kvm
           python3 os/test.py images logs 2>&1 | tee test.log
       - name: Unggah ISO
@@ -127,7 +127,7 @@ jobs:
           (cd images && sha256sum monolithos-* > SHA256SUMS)
           gh release create "os-alpha-${{ github.run_number }}" images/monolithos-*.iso images/monolithos-*.monas images/SHA256SUMS \
             --prerelease --target "$GITHUB_SHA" --title "MonolithOS Granite (os-alpha-${{ github.run_number }})" \
-            --notes "ISO instalasi x86-64 (BIOS dan UEFI). Tulis ke USB dengan balenaEtcher atau Rufus mode DD, atau pasang sebagai CD di VM. Instalasi menghapus seluruh disk tujuan (minimal 16 GB). Matikan Secure Boot. Sesudah boot, buka https://IP-perangkat di browser (peringatan sertifikat buatan sendiri itu wajar). Instalasi 1.2.3 (os-alpha-15) bisa diperbarui lewat Settings → Update dengan berkas .monas; akun, berkas, dan aplikasi tetap. 2FA belum ada. Lolos uji instalasi di QEMU; belum diuji di perangkat fisik."
+            --notes "ISO instalasi x86-64 (BIOS dan UEFI). Tulis ke USB dengan balenaEtcher atau Rufus mode DD, atau pasang sebagai CD di VM. Instalasi menghapus seluruh disk tujuan (minimal 16 GB). Matikan Secure Boot. Sesudah boot, buka https://IP-perangkat di browser (peringatan sertifikat buatan sendiri itu wajar). Instalasi 1.3.0 (os-alpha-18) bisa diperbarui lewat Settings → Update dengan berkas .monas; akun, berkas, dan aplikasi tetap. 2FA belum ada. Lolos uji instalasi di QEMU; belum diuji di perangkat fisik."
       - name: Simpan log ke cabang ci-os
         if: always()
         env:

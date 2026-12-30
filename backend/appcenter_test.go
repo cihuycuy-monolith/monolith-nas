@@ -77,7 +77,11 @@ func TestAppCenterAPI(t *testing.T) {
 	w.Close()
 	c.send("POST", "/api/apps/catalogs/upload", w.FormDataContentType(), &body, 201)
 	catalog := c.call("GET", "/api/apps/catalog?sync=0", nil, 200)
-	if len(catalog["apps"].([]any)) != 1 || len(catalog["sources"].([]any)) != 2 {
+	uploaded := false
+	for _, a := range catalog["apps"].([]any) {
+		uploaded = uploaded || a.(map[string]any)["slug"] == "web"
+	}
+	if !uploaded || len(catalog["sources"].([]any)) != 2 {
 		t.Fatal(catalog)
 	}
 	c.call("DELETE", "/api/apps/catalogs/"+defaultCatalogID, nil, 400)
@@ -89,4 +93,43 @@ func TestAppCenterAPI(t *testing.T) {
 		t.Fatal("webapp tidak tercatat")
 	}
 	c.call("DELETE", "/api/apps/installed/"+id, nil, 200)
+}
+
+func TestOfficialCatalog(t *testing.T) {
+	apps, err := parseCatalog(officialCatalog, catalogSource{ID: "o", Name: "O"})
+	if err != nil || len(apps) < 150 {
+		t.Fatal(err, len(apps))
+	}
+	featured, screenshots := 0, 0
+	for _, a := range apps {
+		if a.Featured > 0 {
+			featured++
+		}
+		screenshots += len(a.Screenshots)
+		// Setiap aplikasi bawaan harus bisa dirakit menjadi compose.
+		if _, _, _, err := buildCompose(installInput{RawComposeYaml: a.RawCompose, WebPort: a.WebPort}, a.Slug, "/DATA/AppData"); err != nil {
+			t.Error(a.Slug, err)
+		}
+	}
+	if featured < 10 || screenshots < 100 {
+		t.Fatal(featured, screenshots)
+	}
+	slim, err := slimCatalog(bytes.NewReader(officialCatalog), int64(len(officialCatalog)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := parseCatalog(slim, catalogSource{ID: "o"}); len(again) != len(apps) {
+		t.Fatal("ringkasan arsip kehilangan aplikasi", len(again), len(apps))
+	}
+}
+
+func TestMissingDevicesAreDropped(t *testing.T) {
+	old := pathExists
+	pathExists = func(p string) bool { return p == "/dev/dri" }
+	defer func() { pathExists = old }()
+	raw := "services:\n  a:\n    image: x\n    devices:\n      - /dev/dri:/dev/dri\n      - /dev/vchiq:/dev/vchiq\n    volumes:\n      - /opt/vc/lib:/opt/vc/lib\n"
+	text, _, _, err := buildCompose(installInput{RawComposeYaml: raw}, "a", "/DATA/AppData")
+	if err != nil || !strings.Contains(text, "/dev/dri") || strings.Contains(text, "vchiq") || strings.Contains(text, "/opt/vc") {
+		t.Fatal(err, text)
+	}
 }

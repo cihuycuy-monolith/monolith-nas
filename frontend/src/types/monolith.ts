@@ -734,7 +734,14 @@ export interface CatalogAppItem {
   defaultPorts: CatalogAppPortSpec[];
   defaultVolumes: CatalogAppVolumeSpec[];
   defaultEnvs: CatalogAppEnvSpec[];
-  rawComposeYaml: string;
+  screenshots: string[];
+  thumbnail: string;
+  tips: string;
+  website: string;
+  repository: string;
+  docs: string;
+  featured?: number;
+  recommended?: number;
 }
 
 export interface DockerHealthStatus {

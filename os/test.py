@@ -37,7 +37,7 @@ PASSWORD, NEW_PASSWORD = "rahasia-uji-1", "rahasia-uji-2"
 MENU = r"listed IP Address\."  # baris penutup layar konsol
 # ISO rilis sebelumnya, untuk menguji pembaruan .monas dari pemasangan yang sudah ada.
 OLD_ISO = os.environ.get("OLD_ISO", "")
-OLD_MENU = r"Pilihan:"
+OLD_MENU = MENU  # rilis sebelumnya (1.3.0) memakai layar konsol yang sama
 
 QEMU = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "2", "-m", "3072",
         "-display", "none", "-vga", "std", "-no-reboot"]
@@ -688,11 +688,13 @@ def check_new_installs(browser):
     catalog = browser.api("/api/apps/catalog", timeout=300)
     apps = catalog["apps"]
     print(f"  katalog: {len(apps)} aplikasi, galat {catalog['syncError']}", flush=True)
-    for word in ("librespeed", "syncthing"):
-        item = next((a for a in apps if word in a["slug"]), None)
+    assert len(apps) >= 150 and not catalog["syncError"], "katalog bawaan tidak lengkap"
+    for word in ("syncthing",):
+        item = next((a for a in apps if a["slug"] == word), None)
+        assert item, f"{word} tidak ada di katalog"
         if item:
             install_and_wait(browser, {"slug": item["slug"], "catalogAppId": item["id"], "name": item["name"],
-                                       "iconUrl": item["iconUrl"], "rawComposeYaml": item["rawComposeYaml"],
+                                       "iconUrl": item["iconUrl"],
                                        "webPort": item["webPort"]})
             print(f"  aplikasi katalog {item['slug']} di sistem B: beres", flush=True)
 
