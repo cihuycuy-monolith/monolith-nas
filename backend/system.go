@@ -237,9 +237,13 @@ func (s *server) overview(w http.ResponseWriter, r *http.Request, req *request) 
 	if total > 0 {
 		percent = math.Round(1000*float64(used)/float64(total)) / 10
 	}
+	measure := func(dir string) int64 {
+		size, _ := s.sizes.get(dir, 2*time.Second)
+		return size
+	}
 	mine := int64(0)
 	if home, err := s.scopeBase(req.user, "personal"); err == nil {
-		mine = dirSize(home)
+		mine = measure(home)
 	}
 	users := []obj{}
 	if req.user.Role == roleAdmin {
@@ -247,7 +251,7 @@ func (s *server) overview(w http.ResponseWriter, r *http.Request, req *request) 
 			size := mine
 			if u.ID != req.user.ID {
 				if home, err := s.scopeBase(u, "personal"); err == nil {
-					size = dirSize(home)
+					size = measure(home)
 				}
 			}
 			users = append(users, obj{"id": u.ID, "username": u.Username, "displayName": u.DisplayName, "avatarUrl": avatarURL(u),
@@ -261,7 +265,7 @@ func (s *server) overview(w http.ResponseWriter, r *http.Request, req *request) 
 		}
 	}
 	writeJSON(w, 200, obj{"drives": drives, "storageRoot": s.data, "totalBytes": total, "usedBytes": used, "freeBytes": free, "usagePercent": percent,
-		"breakdown":   obj{"usersBytes": dirSize(filepath.Join(s.data, "Users")), "trashBytes": dirSize(s.trashDir())},
+		"breakdown":   obj{"usersBytes": measure(filepath.Join(s.data, "Users")), "trashBytes": measure(s.trashDir())},
 		"currentUser": obj{"usedBytes": mine, "quotaBytes": req.user.QuotaBytes}, "users": users})
 	return nil
 }

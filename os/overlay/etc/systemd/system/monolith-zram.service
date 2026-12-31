@@ -1,0 +1,12 @@
+[Unit]
+Description=MonolithOS compressed swap
+ConditionKernelCommandLine=!monolith.live
+ConditionPathExists=/sys/block/zram0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /usr/lib/monolithos/zram.sh
+
+[Install]
+WantedBy=multi-user.target

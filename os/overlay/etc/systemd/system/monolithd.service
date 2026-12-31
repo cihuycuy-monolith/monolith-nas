@@ -5,12 +5,16 @@ ConditionPathIsMountPoint=/DATA
 After=local-fs.target monolith-firewall.service
 # Disk tambahan dipasang sebelum Docker agar kontainer melihat isinya.
 Before=docker.service
+# Jangan pernah berhenti mencoba menghidupkan antarmuka.
+StartLimitIntervalSec=0
 
 [Service]
 ExecStartPre=-/usr/bin/monolithd -mount
 ExecStart=/usr/bin/monolithd
 Restart=always
 RestartSec=3
+# Saat memori habis, proses lain dikorbankan lebih dulu.
+OOMScoreAdjust=-500
 UMask=0022
 
 [Install]

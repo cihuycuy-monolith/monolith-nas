@@ -189,8 +189,7 @@ choose_password() {
 	local again
 	while :; do
 		password=$(ask --title "Root password" --insecure --passwordbox \
-			"Used to open a shell from the console screen.\nAt least 8 characters. Leave empty to set it later." 11 70) || return 1
-		[ -z "$password" ] && return 0
+			"Required to change passwords and open a shell on the console.\nAt least 8 characters." 11 70) || return 1
 		again=$(ask --title "Root password" --insecure --passwordbox "Repeat the password:" 9 70) || return 1
 		[ ${#password} -ge 8 ] && [ "$password" = "$again" ] && return 0
 		ui --msgbox "The password is shorter than 8 characters or the entries differ." 7 68

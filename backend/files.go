@@ -18,21 +18,22 @@ import (
 )
 
 type fileEntry struct {
-	Name       string `json:"name"`
-	RelPath    string `json:"relPath"`
-	Scope      string `json:"scope"`
-	IsDir      bool   `json:"isDir"`
-	Permanent  bool   `json:"isPermanent"`
-	Size       int64  `json:"sizeBytes"`
-	Mime       string `json:"mimeType"`
-	Category   string `json:"category"`
-	Modified   string `json:"modifiedAt"`
-	Created    string `json:"createdAt"`
-	OwnerID    string `json:"ownerUserId,omitempty"`
-	OwnerName  string `json:"ownerDisplayName,omitempty"`
-	Extension  string `json:"extension"`
-	ParentPath string `json:"parentRelPath,omitempty"`
-	Virtual    string `json:"virtualPath,omitempty"`
+	Name        string `json:"name"`
+	RelPath     string `json:"relPath"`
+	Scope       string `json:"scope"`
+	IsDir       bool   `json:"isDir"`
+	Permanent   bool   `json:"isPermanent"`
+	Size        int64  `json:"sizeBytes"`
+	SizePending bool   `json:"sizePending,omitempty"` // ukuran folder masih dihitung
+	Mime        string `json:"mimeType"`
+	Category    string `json:"category"`
+	Modified    string `json:"modifiedAt"`
+	Created     string `json:"createdAt"`
+	OwnerID     string `json:"ownerUserId,omitempty"`
+	OwnerName   string `json:"ownerDisplayName,omitempty"`
+	Extension   string `json:"extension"`
+	ParentPath  string `json:"parentRelPath,omitempty"`
+	Virtual     string `json:"virtualPath,omitempty"`
 }
 
 var mimeTypes = map[string]string{
@@ -266,6 +267,10 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			}
 			e := entry(info, rel)
 			e.Permanent = e.IsDir && permanent(req.user, rel)
+			if e.IsDir {
+				size, known := s.sizes.get(filepath.Join(dir, d.Name()), 0)
+				e.Size, e.SizePending = size, !known
+			}
 			if (search != "" && !strings.Contains(strings.ToLower(e.Name), search)) || (wanted != "" && e.Category != wanted) {
 				continue
 			}

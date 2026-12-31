@@ -8,6 +8,9 @@ table inet monolith {
 	set proxy_ports {
 		type inet_service
 	}
+	set smb_ports {
+		type inet_service
+	}
 	set web_ports {
 		type inet_service
 		elements = { 80, 443 }
@@ -24,6 +27,7 @@ table inet monolith {
 		tcp dport @web_ports accept comment "antarmuka web"
 		tcp dport @proxy_ports accept comment "aplikasi di dalam jendela"
 		tcp dport @app_ports accept comment "aplikasi ber-network host"
+		tcp dport @smb_ports accept comment "berbagi folder (SMB)"
 		iifname "docker0" accept
 		iifname "br-*" accept
 	}

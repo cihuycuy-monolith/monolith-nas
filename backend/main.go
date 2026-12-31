@@ -32,7 +32,7 @@ import (
 	"time"
 )
 
-var version = "1.3.1"
+var version = "1.3.2"
 
 type server struct {
 	data  string // akar data (/DATA)
@@ -51,6 +51,8 @@ type server struct {
 	busy       sync.Mutex // satu operasi sistem (reset atau update) pada satu waktu
 	rebooting  atomic.Bool
 	update     updater
+	sizes      *sizeCache
+	shares     shareService
 }
 
 // httpError adalah kesalahan yang aman ditampilkan kepada pengguna.
@@ -110,7 +112,7 @@ func newServer(data, web, networkDir string) (*server, error) {
 	if abs, err = filepath.EvalSymlinks(abs); err != nil {
 		return nil, err
 	}
-	s := &server{data: abs, state: filepath.Join(abs, ".monolith"), web: web, networkDir: networkDir, limits: newLimiter(), connected: mountPoint}
+	s := &server{data: abs, state: filepath.Join(abs, ".monolith"), web: web, networkDir: networkDir, limits: newLimiter(), connected: mountPoint, sizes: newSizeCache()}
 	for _, dir := range []string{s.state, s.trashDir(), s.avatarDir(), s.wallpaperDir()} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
@@ -155,6 +157,7 @@ func (s *server) handler() http.Handler {
 	s.mediaRoutes(mux)
 	s.backupRoutes(mux)
 	s.diskRoutes(mux)
+	s.shareRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		if s.rebooting.Load() {
 			writeJSON(w, 503, obj{"status": "rebooting"})
@@ -172,6 +175,9 @@ func (s *server) handler() http.Handler {
 		h.Set("X-Frame-Options", "SAMEORIGIN")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		mux.ServeHTTP(w, r)
+		if r.Method != http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/files/") {
+			s.sizes.expire()
+		}
 	})
 }
 
@@ -306,6 +312,10 @@ func main() {
 	go func() { s.metrics.run(ctx); close(metricsDone) }()
 	s.openAppPorts()
 	go s.scheduleBackups(ctx)
+	s.shares.conf = "/etc/samba/smb.conf"
+	if err := s.applyShares(); err != nil {
+		log.Printf("berbagi SMB: %v", err)
+	}
 
 	handler := s.handler()
 	listeners := &webServers{handlers: [2]http.Handler{handler, handler}}

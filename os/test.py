@@ -37,7 +37,7 @@ PASSWORD, NEW_PASSWORD = "rahasia-uji-1", "rahasia-uji-2"
 MENU = r"listed IP Address\."  # baris penutup layar konsol
 # ISO rilis sebelumnya, untuk menguji pembaruan .monas dari pemasangan yang sudah ada.
 OLD_ISO = os.environ.get("OLD_ISO", "")
-OLD_MENU = MENU  # rilis sebelumnya (1.3.0) memakai layar konsol yang sama
+OLD_MENU = MENU  # rilis sebelumnya (1.3.1) memakai layar konsol yang sama
 
 QEMU = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "2", "-m", "3072",
         "-display", "none", "-vga", "std", "-no-reboot"]
@@ -323,6 +323,18 @@ def login_shell(vm, password):
     vm.expect("# ", 30)
 
 
+def change_root_password(vm, current):
+    """Menu [3]; sandi sekarang diminta bila sudah ada."""
+    vm.send("3")
+    if vm.expect("(Current|New) root password", 30).group(1) == b"Current":
+        vm.send(current + "\r")
+        vm.expect("New root password", 30)
+    vm.send(NEW_PASSWORD + "\r")
+    vm.expect("Repeat the password", 30)
+    vm.send(NEW_PASSWORD + "\r")
+    vm.expect("Root password changed", 30)
+
+
 def shut_down(vm):
     vm.send("7")
     vm.expect("to confirm:", 30)
@@ -368,11 +380,11 @@ def wizard():
         vm.send("exit\r")
         vm.expect(MENU, 30)
         vm.send("3")
-        vm.expect("New root password", 30)
-        vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Repeat the password", 30)
-        vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Root password changed", 30)
+        vm.expect("Current root password", 30)
+        vm.send("salah-sandi\r")
+        vm.expect("Wrong password", 30)
+        vm.expect(MENU, 30)
+        change_root_password(vm, PASSWORD)
         vm.expect(MENU, 30)
         shut_down(vm)
 
@@ -388,7 +400,7 @@ def wizard():
         shut_down(vm)
 
 
-REQUIRED = {"web", "firewall", "machine-id", "root-hanya-baca", "data", "folder-data", "versi", "konsol", "docker", "compose", "data-docker"}
+REQUIRED = {"web", "firewall", "machine-id", "root-hanya-baca", "data", "folder-data", "versi", "konsol", "docker", "compose", "data-docker", "swap", "samba"}
 
 
 def self_test(name, args, second):
@@ -567,12 +579,7 @@ def features():
 
     with VM("fitur", drive("virtio", disk, True) + extra + nic("virtio-net-pci", FEATURE_PORTS), reboot=True) as vm:
         vm.expect(MENU, 240)
-        vm.send("3")
-        vm.expect("New root password", 30)
-        vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Repeat the password", 30)
-        vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Root password changed", 30)
+        change_root_password(vm, NEW_PASSWORD)
         web_check(setup=True)
         browser = signed_in()
         raid = check_disks(browser)
@@ -619,7 +626,7 @@ def features():
         shut_down(vm)
 
 
-UPGRADE_PORTS = WEB + ",hostfwd=tcp:127.0.0.1:18088-:8088,hostfwd=tcp:127.0.0.1:18521-:21000"
+UPGRADE_PORTS = WEB + ",hostfwd=tcp:127.0.0.1:18088-:8088,hostfwd=tcp:127.0.0.1:18521-:21000,hostfwd=tcp:127.0.0.1:18445-:445"
 
 
 def upload_file(browser, folder, name, content):
@@ -704,6 +711,43 @@ def check_new_installs(browser):
             print(f"  aplikasi katalog {item['slug']} di sistem B: beres", flush=True)
 
 
+def check_sharing(browser):
+    """Ukuran folder dan berbagi SMB, diakses dari luar VM dengan smbclient."""
+    upload_file(browser, "Documents", "bagi.txt", b"isi yang dibagikan\n")
+
+    def sized():
+        items = browser.api("/api/files/list")["items"]
+        folder = next(i for i in items if i["name"] == "Documents")
+        return not folder.get("sizePending") and folder["sizeBytes"] > 0
+
+    eventually("ukuran folder terhitung", sized, 120)
+    print("  ukuran folder: beres", flush=True)
+    state = browser.api("/api/shares", {"path": "Documents", "password": PASSWORD}, 201)
+    assert state["running"] and state["passwordSet"], state
+
+    def smb(password, command, share="Documents"):
+        return subprocess.run(["smbclient", f"//127.0.0.1/{share}", "-p", "18445", "-U", f"monolith%{password}",
+                               "-m", "SMB3", "-c", command], capture_output=True, text=True, timeout=60)
+
+    def listed():
+        result = smb(PASSWORD, "ls")
+        assert "bagi.txt" in result.stdout, result.stdout + result.stderr
+        return True
+
+    eventually("folder terbuka lewat SMB", listed, 90)
+    local = f"{WORK}/dari-smb.txt"
+    with open(local, "w") as f:
+        f.write("ditulis lewat smb\n")
+    result = smb(PASSWORD, f"put {local} dari-smb.txt")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "dari-smb.txt" in json.dumps(browser.api("/api/files/list?path=Documents"))
+    assert smb("sandi-yang-salah", "ls").returncode != 0, "sandi salah diterima"
+    state = browser.api(f"/api/shares/{state['shares'][0]['id']}", method="DELETE")
+    assert not state["shares"] and not state["running"], state
+    assert smb(PASSWORD, "ls").returncode != 0, "masih bisa dibuka sesudah berhenti dibagikan"
+    print("  berbagi SMB: beres", flush=True)
+
+
 def upgrade():
     """Pasang rilis lama, pakai sebentar, lalu perbarui dengan .monas versi ini."""
     old = f"{WORK}/lama"
@@ -747,6 +791,7 @@ def upgrade():
         print("  app di dalam jendela dan pengaturan aplikasi: beres", flush=True)
         check_media(browser)
         print("  subtitle dan format foto/musik: beres", flush=True)
+        check_sharing(browser)
         print("  daya:", json.dumps(browser.api("/api/activity/hardware"))[:600], flush=True)
 
         time.sleep(45)  # sistem baru ditetapkan sesudah 30 detik
@@ -755,12 +800,7 @@ def upgrade():
         vm.expect(MENU, 60)
         vm.screenshot("konsol-sesudah-update")
         assert b"x1b" not in vm.text()[vm.pos - 2000:], "kode escape tercetak di layar konsol"
-        vm.send("3")
-        vm.expect("New root password", 30)
-        vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Repeat the password", 30)
-        vm.send(NEW_PASSWORD + "\r")
-        vm.expect("Root password changed", 30)
+        change_root_password(vm, NEW_PASSWORD)
         vm.expect(MENU, 30)
         assert running_slot(vm) == 4, "seharusnya berjalan di sistem B"
         check_new_installs(browser)

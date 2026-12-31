@@ -20,6 +20,11 @@ CONFIG_TMPFS_POSIX_ACL=y
 CONFIG_DEVTMPFS=y
 CONFIG_DEVTMPFS_MOUNT=y
 
+# Compressed swap in RAM
+CONFIG_SWAP=y
+CONFIG_ZSMALLOC=y
+CONFIG_ZRAM=y
+
 # Extra data disks: filesystems and software RAID
 CONFIG_BTRFS_FS=y
 CONFIG_XFS_FS=y

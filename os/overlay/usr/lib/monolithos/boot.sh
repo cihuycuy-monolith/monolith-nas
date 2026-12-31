@@ -14,6 +14,10 @@ write_grub_cfg() {
 	done
 	{
 		echo "set timeout=3"
+		# Mengubah entri boot atau membuka baris perintah GRUB bisa melewati sandi
+		# root, jadi dikunci dengan sandi acak. Entri biasa tetap boot sendiri.
+		echo "set superusers=root"
+		echo "password root $(head -c 32 /dev/urandom | sha256sum | cut -c1-40)"
 		if [ -n "$serial" ]; then
 			unit=${serial#ttyS}
 			unit=${unit%%,*}
@@ -40,7 +44,7 @@ export trial
 CFG
 		for uuid; do
 			cat <<CFG
-menuentry "MonolithOS Granite (sistem $label)" --id slot-$id {
+menuentry "MonolithOS Granite (sistem $label)" --id slot-$id --unrestricted {
 	insmod part_gpt
 	insmod squash4
 	regexp --set=disk '^([^,]*),' \$root

@@ -56,7 +56,7 @@ for (const section of ['appearance', 'users', 'apps', 'storage', 'network', 'upd
 }
 const about = await page.getByTestId('about-monolith-card').innerText();
 
-// Tampilan baru 1.3.1.
+// Tampilan baru 1.3.2.
 await open();
 await page.getByTestId('monolith-brand-trigger').click();
 await shot('6-menu-tentang');
@@ -100,7 +100,7 @@ await page.locator('button[type=submit]').click();
 await page.getByTestId('desktop-dock').waitFor();
 await browser.close();
 console.log('Jawaban API >= 400:', JSON.stringify([...new Set(failed)]));
-if (!about.includes('MonolithOS Granite') || !about.includes('1.3.1')) throw new Error(`About salah: ${about}`);
+if (!about.includes('MonolithOS Granite') || !about.includes('1.3.2')) throw new Error(`About salah: ${about}`);
 if (errors.length) throw new Error(errors.join('\n'));
 if (failed.some((f) => f.startsWith('5') || f.startsWith('404'))) throw new Error('ada API yang belum ditangani');
 console.log('OK');

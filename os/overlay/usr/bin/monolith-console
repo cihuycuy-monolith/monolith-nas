@@ -124,8 +124,35 @@ reset_network() {
 	systemctl start monolithd
 }
 
+# Perubahan sandi hanya untuk orang yang tahu sandi root sekarang. Salah tiga
+# kali mengunci menu selama satu menit.
+failures=0
+verify_root() {
+	local entered=
+	printf '\n  Current root password: '
+	read -r -s -t 60 entered
+	echo
+	if check_root_password "$entered"; then
+		failures=0
+		return 0
+	fi
+	failures=$((failures + 1))
+	if [ "$failures" -ge 3 ]; then
+		echo "  Too many wrong attempts. Please wait one minute."
+		sleep 60
+		failures=0
+	else
+		pause "Wrong password."
+	fi
+	return 1
+}
+
 new_password() {
 	local first= second=
+	# Sistem lama bisa belum punya sandi root; yang pertama dibuat tanpa verifikasi.
+	if has_root_password; then
+		verify_root || return
+	fi
 	printf '\n  New root password (min. 8 characters): '
 	read -r -s -t 60 first
 	printf '\n  Repeat the password: '
@@ -142,11 +169,16 @@ new_password() {
 
 reset_web_password() {
 	local name=
+	if ! has_root_password; then
+		pause "There is no root password yet. Choose 3 first."
+		return
+	fi
 	printf '\n  Web username: '
 	read -r -t 60 name
 	if [ -z "$name" ]; then
 		return
 	fi
+	verify_root || return
 	confirm "Create a temporary password for $name?" || return
 	# Layanan dihentikan dulu karena menyimpan data akun di memori.
 	systemctl stop monolithd
@@ -157,7 +189,7 @@ reset_web_password() {
 }
 
 open_shell() {
-	if grep -Eq '^root:[*!]?:|^root:!' /etc/shadow; then
+	if ! has_root_password; then
 		pause "There is no root password yet. Choose 3 first."
 		return
 	fi

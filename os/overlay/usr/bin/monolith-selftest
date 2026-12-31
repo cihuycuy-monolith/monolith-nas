@@ -19,6 +19,8 @@ check data sh -c '[ "$(findmnt -no FSTYPE /DATA)" = ext4 ]'
 check folder-data sh -c 'for d in AppData Documents Downloads Gallery Media Backup; do [ -d "/DATA/$d" ] || exit 1; done'
 check versi grep -q "PRETTY_NAME=\"MonolithOS Granite v$version\"" /etc/os-release
 check konsol systemctl is-active getty@tty1.service
+check swap grep -q /dev/zram0 /proc/swaps
+check samba smbd --version
 
 web_health() {
 	for try in $(seq 30); do

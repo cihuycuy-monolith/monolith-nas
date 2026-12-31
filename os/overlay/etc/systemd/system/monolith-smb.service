@@ -1,0 +1,11 @@
+[Unit]
+Description=MonolithOS SMB sharing
+# Dinyalakan monolithd hanya bila ada folder yang dibagikan.
+ConditionPathExists=/etc/samba/smb.conf
+After=network.target
+
+[Service]
+ExecStartPre=/bin/mkdir -p /var/lib/samba/private /var/cache/samba /var/lock/samba /var/log/samba /run/samba
+ExecStart=/usr/sbin/smbd --foreground --no-process-group --configfile=/etc/samba/smb.conf
+Restart=on-failure
+RestartSec=3

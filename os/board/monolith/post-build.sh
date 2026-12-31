@@ -44,12 +44,17 @@ mkdir -p "$target/etc/systemd/system/getty.target.wants"
 ln -sf /usr/lib/systemd/system/getty@.service \
 	"$target/etc/systemd/system/getty.target.wants/getty@tty1.service"
 
+# smbd hanya dijalankan lewat monolith-smb.service.
+rm -f "$target"/etc/systemd/system/*.wants/smb.service "$target"/etc/systemd/system/*.wants/nmb.service \
+	"$target"/etc/systemd/system/*.wants/winbind.service "$target"/etc/systemd/system/*.wants/samba.service \
+	"$target/etc/init.d/S91smb"
+
 # Semua perintah yang dipakai installer, konsol, dan uji harus ada di sistem.
 missing=
 for cmd in agetty awk bash blkid blockdev dd dialog docker e2fsck efibootmgr findmnt grub-install \
 	head ip login lsblk mkfs.ext4 mkfs.vfat mkpasswd mountpoint nft sed seq sgdisk sha256sum stty \
 	udevadm uname paste lspci ffmpeg ffprobe heif-dec wc wipefs mount umount sfdisk mdadm mkfs.btrfs btrfs mkfs.exfat \
-	exfatlabel mkntfs ntfslabel fatlabel e2label wget grub-editenv ping; do
+	exfatlabel mkntfs ntfslabel fatlabel e2label wget grub-editenv ping smbd smbpasswd mkswap swapon; do
 	found=
 	for dir in usr/bin usr/sbin; do
 		if [ -e "$target/$dir/$cmd" ] || [ -L "$target/$dir/$cmd" ]; then found=1; fi
