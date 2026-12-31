@@ -44,10 +44,14 @@ mkdir -p "$target/etc/systemd/system/getty.target.wants"
 ln -sf /usr/lib/systemd/system/getty@.service \
 	"$target/etc/systemd/system/getty.target.wants/getty@tty1.service"
 
-# smbd hanya dijalankan lewat monolith-smb.service.
-rm -f "$target"/etc/systemd/system/*.wants/smb.service "$target"/etc/systemd/system/*.wants/nmb.service \
-	"$target"/etc/systemd/system/*.wants/winbind.service "$target"/etc/systemd/system/*.wants/samba.service \
-	"$target/etc/init.d/S91smb"
+# smbd hanya dijalankan lewat monolith-smb.service. Unit bawaan ditutup (mask)
+# karena `systemctl preset-all` Buildroot berjalan setelah skrip ini.
+mkdir -p "$target/etc/systemd/system"
+for unit in smb nmb winbind samba samba-bgqd; do
+	rm -f "$target"/etc/systemd/system/*.wants/$unit.service
+	ln -sfn /dev/null "$target/etc/systemd/system/$unit.service"
+done
+rm -f "$target/etc/init.d/S91smb"
 
 # Semua perintah yang dipakai installer, konsol, dan uji harus ada di sistem.
 missing=

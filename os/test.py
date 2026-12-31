@@ -352,7 +352,7 @@ def wizard():
         vm.send("\r", 2)
         vm.expect("PERMANENTLY", 60)
         vm.send("y", 2)
-        vm.expect("Used", 60)
+        vm.expect("Required", 60)
         vm.send(PASSWORD + "\r", 2)
         vm.expect("Repeat", 60)
         vm.send(PASSWORD + "\r", 2)
