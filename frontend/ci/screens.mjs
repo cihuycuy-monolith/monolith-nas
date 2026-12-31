@@ -125,6 +125,31 @@ await shot('12-instal-kustom');
 await page.getByTestId('appstore-back').click();
 await page.getByTestId('appcenter-catalog-grid').waitFor();
 
+// Tema terang.
+const light = () => page.evaluate(() => document.documentElement.classList.remove('dark'));
+await open();
+await page.getByTestId('dock-app-finder').click();
+await light();
+await page.locator('[data-finder-item="Documents"]').click({ button: 'right' });
+await shot('15-terang-klik-kanan');
+await open();
+await page.getByTestId('dock-app-settings').click();
+await light();
+await page.getByTestId('settings-nav-appearance').click();
+await shot('16-terang-settings');
+await open();
+await page.getByTestId('control-panel-trigger').click();
+await page.getByTestId('panel-user-toggle').click();
+await light();
+await page.getByTestId('panel-reboot-btn').hover();
+await shot('17-terang-panel');
+await open();
+await page.getByTestId('dock-app-app_center').click();
+await page.getByTestId('appcenter-catalog-grid').waitFor();
+await light();
+await page.waitForTimeout(3000);
+await shot('18-terang-toko');
+
 // Tema gelap, untuk memeriksa tombol dan warna pilihan.
 await page.evaluate(() => document.documentElement.classList.add('dark'));
 await shot('13-gelap-toko');
