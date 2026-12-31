@@ -302,7 +302,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                       onOpenAccountPreferences();
                       onClose();
                     }}
-                    className="w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs font-medium hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950 transition-colors"
+                    className="monolith-menu-item w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-colors"
                   >
                     <span>{t('panel.accountPrefs')}</span>
                     <UserIcon className="w-3.5 h-3.5 opacity-75" />
@@ -317,7 +317,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                           setPowerError('');
                           setPowerModal('reboot');
                         }}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 text-xs font-medium hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950 transition-colors"
+                        className="monolith-menu-item flex items-center justify-between gap-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 text-xs font-medium transition-colors"
                       >
                         <span>{t('panel.reboot')}</span>
                         <RotateCcw className="w-3.5 h-3.5 opacity-75" />
@@ -329,7 +329,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                           setPowerError('');
                           setPowerModal('shutdown');
                         }}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 text-xs font-medium hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950 transition-colors"
+                        className="monolith-menu-item flex items-center justify-between gap-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 px-3 py-2 text-xs font-medium transition-colors"
                       >
                         <span>{t('panel.shutdown')}</span>
                         <Power className="w-3.5 h-3.5 opacity-75" />
@@ -343,7 +343,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                       onClose();
                       onLogout();
                     }}
-                    className="w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs font-medium hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950 transition-colors"
+                    className="monolith-menu-item w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-colors"
                   >
                     <span>{t('panel.signOut')}</span>
                     <LogOut className="w-3.5 h-3.5 opacity-75" />
@@ -381,7 +381,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
             <div className="flex items-center justify-between gap-2 text-[10px] tabular-nums">
               <div className="flex items-center gap-2.5 text-neutral-600 dark:text-neutral-400">
                 <span className="inline-flex items-center gap-1">
-                  <span className="inline-block h-[2px] w-3 bg-neutral-900 dark:bg-white" aria-hidden="true" />
+                  <span className="monolith-accent inline-block h-[2px] w-3" aria-hidden="true" />
                   <span>{t('panel.down')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
@@ -513,7 +513,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                 className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden"
               >
                 <div
-                  className="h-full bg-neutral-900 dark:bg-white transition-all"
+                  className="monolith-accent h-full transition-all"
                   style={{ width: `${Math.min(100, isAdmin ? adminPct : stdPct)}%` }}
                 />
               </div>
@@ -578,7 +578,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                                     });
                                     onClose();
                                   }}
-                                  className="shrink-0 rounded-md bg-neutral-900 dark:bg-white px-2.5 py-1 text-[11px] font-medium text-white dark:text-neutral-950 hover:opacity-90"
+                                  className="monolith-accent shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium hover:opacity-90"
                                 >
                                   {t('panel.format')}
                                 </button>
@@ -593,7 +593,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                                 className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden"
                               >
                                 <div
-                                  className="h-full bg-neutral-900 dark:bg-white transition-all"
+                                  className="monolith-accent h-full transition-all"
                                   style={{ width: `${pct}%` }}
                                 />
                               </div>
@@ -696,7 +696,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
             {isUploading && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-0 h-[2px] bg-neutral-900 dark:bg-white transition-all duration-200"
+                className="monolith-accent absolute bottom-0 left-0 h-[2px] transition-all duration-200"
                 style={{ width: `${uploadPercent}%` }}
               />
             )}
@@ -795,7 +795,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                                   type="button"
                                   onClick={() => onCancelJob(job.id)}
                                   aria-label={`${t('panel.cancel')} ${job.title}`}
-                                  className="rounded px-1.5 py-0.5 text-[10px] border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                                  className="monolith-btn rounded px-1.5 py-0.5 text-[10px] border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                 >
                                   {t('panel.cancel')}
                                 </button>
@@ -805,7 +805,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
 
                           <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                             <motion.div
-                              className={`h-full bg-neutral-900 dark:bg-white ${job.status === 'uploading' ? 'animate-pulse' : ''}`}
+                              className={`monolith-accent h-full ${job.status === 'uploading' ? 'animate-pulse' : ''}`}
                               initial={false}
                               animate={{ width: `${percent}%` }}
                               transition={{ duration: 0.2, ease: 'easeOut' }}
@@ -943,7 +943,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                   type="button"
                   disabled={powerBusy}
                   onClick={handleReboot}
-                  className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-50"
+                  className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium disabled:opacity-50"
                 >
                   {powerBusy ? t('panel.rebooting') : t('panel.rebootConfirm')}
                 </button>
@@ -1001,7 +1001,7 @@ export const SystemControlPanel = React.forwardRef<HTMLElement, SystemControlPan
                   disabled={powerBusy}
                   data-testid="shutdown-submit-btn"
                   onClick={handleShutdown}
-                  className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-50"
+                  className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium disabled:opacity-50"
                 >
                   {powerBusy ? t('panel.shuttingDown') : t('panel.shutdownConfirm')}
                 </button>

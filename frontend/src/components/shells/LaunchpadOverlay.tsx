@@ -227,7 +227,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('launchpad.searchFilesPlaceholder')}
             aria-label={t('launchpad.searchFilesPlaceholder')}
-            className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white/95 dark:bg-neutral-900/95 pl-10 pr-4 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+            className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white/95 dark:bg-neutral-900/95 pl-10 pr-4 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
           />
         </div>
         <button
@@ -237,7 +237,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
             setCustomError('');
             setCustomOpen(true);
           }}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white/90 dark:bg-neutral-900/90 px-3.5 text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 whitespace-nowrap shrink-0"
+          className="monolith-btn inline-flex h-10 items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white/90 dark:bg-neutral-900/90 px-3.5 text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{t('launchpad.customApp')}</span>
@@ -394,7 +394,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
                       onLaunch(app.id);
                       onClose();
                     }}
-                    className="group flex flex-col items-center gap-2.5 rounded-2xl p-3 text-center transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white cursor-pointer"
+                    className="group flex flex-col items-center gap-2.5 rounded-2xl p-3 text-center transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:focus-visible:ring-accent cursor-pointer"
                   >
                     <div className="transition-transform duration-150 group-hover:scale-105">
                       <MonolithAppTile app={app} size="lg" trashFull={app.id === 'trash' && trashCount > 0} />
@@ -429,7 +429,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
               setTileContextMenu(null);
               onClose();
             }}
-            className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+            className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
           >
             {t('dock.open')}
           </button>
@@ -441,7 +441,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
                 onAddToDock(tileContextMenu.app.id);
                 setTileContextMenu(null);
               }}
-              className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+              className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
             >
               {t('dock.addToDock')}
             </button>
@@ -524,7 +524,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
               <button
                 type="submit"
                 disabled={savingCustom || !customName.trim() || !customUrl.trim()}
-                className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+                className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
               >
                 {savingCustom ? t('settings.saving') : t('appCenter.customCreate')}
               </button>

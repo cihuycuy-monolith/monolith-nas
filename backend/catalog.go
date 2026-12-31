@@ -23,7 +23,7 @@ var officialCatalog []byte
 
 const (
 	defaultCatalogID   = "casaos-official"
-	defaultCatalogName = "CasaOS App Store"
+	defaultCatalogName = "App Center"
 	defaultCatalogURL  = "https://github.com/IceWhaleTech/CasaOS-AppStore/archive/refs/heads/main.zip"
 	retiredCatalogID   = "casaos-linuxserver" // bawaan sampai 1.3.0
 	maxCatalogBytes    = 45 << 20             // arsip yang disimpan atau diunggah
@@ -51,7 +51,7 @@ func (s *server) catalogData(id string) (stamp time.Time, read func() ([]byte, e
 func slimCatalog(source io.ReaderAt, size int64) ([]byte, error) {
 	archive, err := zip.NewReader(source, size)
 	if err != nil {
-		return nil, fail(400, "Invalid CasaOS catalog ZIP.")
+		return nil, fail(400, "Invalid app catalog ZIP.")
 	}
 	var buf bytes.Buffer
 	out := zip.NewWriter(&buf)

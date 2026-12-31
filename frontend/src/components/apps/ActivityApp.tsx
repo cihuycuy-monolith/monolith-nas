@@ -188,7 +188,7 @@ const AvatarWithActiveDot: React.FC<AvatarWithActiveDotProps> = ({
       <span
         data-testid={`session-active-dot-${username}`}
         title="Active"
-        className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-neutral-950"
+        className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-accent dark:ring-neutral-950"
       />
     )}
   </span>
@@ -367,7 +367,7 @@ export const ActivityApp: React.FC = () => {
           type="button"
           onClick={handleManualRefresh}
           aria-label={t('activity.refresh')}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="monolith-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
         </button>
@@ -410,7 +410,7 @@ export const ActivityApp: React.FC = () => {
 
                     <div className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
                       <div
-                        className="h-full bg-neutral-900 dark:bg-white transition-all duration-300"
+                        className="monolith-accent h-full transition-all duration-300"
                         style={{ width: `${Math.min(100, hardware.cpu.usagePercent)}%` }}
                       />
                     </div>
@@ -448,7 +448,7 @@ export const ActivityApp: React.FC = () => {
 
                     <div className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
                       <div
-                        className="h-full bg-neutral-900 dark:bg-white transition-all duration-300"
+                        className="monolith-accent h-full transition-all duration-300"
                         style={{ width: `${Math.min(100, hardware.memory.usagePercent)}%` }}
                       />
                     </div>
@@ -485,7 +485,7 @@ export const ActivityApp: React.FC = () => {
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 dark:border-neutral-700 px-2 py-0.5 text-[10px] font-sans font-medium">
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
-                              hardware.network.connected ? 'bg-emerald-500' : 'bg-red-500'
+                              hardware.network.connected ? 'bg-accent' : 'bg-red-500'
                             }`}
                           />
                           {hardware.network.connected ? t('activity.connected') : t('panel.offline')}
@@ -538,7 +538,7 @@ export const ActivityApp: React.FC = () => {
 
                       <div className="h-1.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
                         <div
-                          className="h-full bg-neutral-900 dark:bg-white transition-all duration-300"
+                          className="monolith-accent h-full transition-all duration-300"
                           style={{ width: `${Math.min(100, hardware.battery.percent || 0)}%` }}
                         />
                       </div>
@@ -833,7 +833,7 @@ export const ActivityApp: React.FC = () => {
                   >
                     {analytics.events.length === 0 ? (
                       <div className="p-6 flex items-center justify-center gap-2 text-xs text-neutral-500">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
                         <span>{t('activity.noIncidents')}</span>
                       </div>
                     ) : (
@@ -867,7 +867,7 @@ export const ActivityApp: React.FC = () => {
                                     <span
                                       className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${
                                         ev.status === 'open'
-                                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                                          ? 'monolith-accent'
                                           : 'border border-neutral-300 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300'
                                       }`}
                                     >
@@ -917,7 +917,7 @@ export const ActivityApp: React.FC = () => {
                   onChange={(e) => setSessionSearch(e.target.value)}
                   placeholder={t('activity.searchAccountsPlaceholder')}
                   aria-label={t('activity.searchAccountsPlaceholder')}
-                  className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-9 pr-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white"
+                  className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-9 pr-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-accent dark:focus:ring-accent"
                 />
               </div>
 
@@ -1005,7 +1005,7 @@ export const ActivityApp: React.FC = () => {
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium ${
                                 acc.isOnline
-                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                  ? 'bg-accent/15 text-accent dark:text-accent'
                                   : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400'
                               }`}
                             >

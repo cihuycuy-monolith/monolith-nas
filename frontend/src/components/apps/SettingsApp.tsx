@@ -385,7 +385,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               }}
               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 active
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                  ? 'monolith-accent'
                   : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
               }`}
             >
@@ -443,7 +443,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               <button
                 type="submit"
                 data-testid="save-general-btn"
-                className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950"
+                className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium"
               >
                 {t('settings.saveGeneral')}
               </button>
@@ -473,7 +473,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                     onClick={() => updatePref({ theme: item.id })}
                     className={`rounded-xl border px-3 py-2 text-xs font-medium ${
                       user.preferences.theme === item.id
-                        ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                        ? 'monolith-accent'
                         : 'border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                     }`}
                   >
@@ -501,7 +501,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   <button
                     type="button"
                     onClick={() => wallInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                    className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     {t('settings.uploadCustom')}
@@ -519,7 +519,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       onClick={() => updatePref({ wallpaper: w.id })}
                       className={`group overflow-hidden rounded-xl border text-left transition-all ${
                         selected
-                          ? 'border-neutral-900 dark:border-white ring-2 ring-neutral-900 dark:ring-white'
+                          ? 'border-accent dark:border-accent ring-2 ring-accent dark:ring-accent'
                           : 'border-neutral-200 dark:border-neutral-800'
                       }`}
                     >
@@ -645,7 +645,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       disabled={avatarUploading}
                       data-testid="upload-my-avatar-btn"
                       onClick={() => avatarInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"
+                      className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <span>{avatarUploading ? t('settings.uploading') : user.avatarUrl ? t('settings.changePhoto') : t('settings.uploadPhoto')}</span>
@@ -694,7 +694,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       type="submit"
                       disabled={savingProfile}
                       data-testid="save-my-name-btn"
-                      className="shrink-0 rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-50"
+                      className="monolith-accent shrink-0 rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-50"
                     >
                       {savingProfile ? t('settings.saving') : t('settings.saveName')}
                     </button>
@@ -740,7 +740,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 </div>
                 <button
                   type="submit"
-                  className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950"
+                  className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium"
                 >
                   {t('settings.updatePassword')}
                 </button>
@@ -756,7 +756,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       setErrorMsg('');
                       setAccountSubView('multi_user');
                     }}
-                    className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-4 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                    className="monolith-btn rounded-xl border border-neutral-300 dark:border-neutral-700 px-4 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
                   >
                     {t('settings.openMultiUser')}
                   </button>
@@ -790,7 +790,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                     setStatusMsg('');
                     setErrorMsg('');
                   }}
-                  className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                  className="monolith-btn rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
                 >
                   {t('settings.editNetworkPort')}
                 </button>
@@ -883,7 +883,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                           onClick={() => setNetMode(m.id)}
                           className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
                             netMode === m.id
-                              ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                              ? 'monolith-accent'
                               : 'border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-900'
                           }`}
                         >
@@ -1000,7 +1000,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       type="submit"
                       disabled={savingNetwork}
                       data-testid="save-network-btn"
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-50"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-50"
                     >
                       {savingNetwork ? t('settings.saving') : t('settings.saveNetwork')}
                     </button>
@@ -1012,7 +1012,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                         setEditingNetwork(false);
                         setErrorMsg('');
                       }}
-                      className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-4 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                      className="monolith-btn rounded-xl border border-neutral-300 dark:border-neutral-700 px-4 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
                     >
                       {t('settings.cancel')}
                     </button>
@@ -1087,7 +1087,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                     setUpdateAdminPassword('');
                     setShowUpdateModal(true);
                   }}
-                  className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+                  className="monolith-accent shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>{t('settings.updateSystem')}</span>
@@ -1118,7 +1118,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       .catch((e: Error) => setErrorMsg(e.message))
                       .finally(() => setDownloadingInstaller(false));
                   }}
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-50"
+                  className="monolith-accent shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{downloadingInstaller ? t('settings.preparing') : t('settings.downloadInstaller')}</span>
@@ -1149,7 +1149,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       className={`h-full rounded-full transition-[width] duration-300 ${
                         isFailed
                           ? 'bg-neutral-500 dark:bg-neutral-500'
-                          : 'bg-neutral-900 dark:bg-white'
+                          : 'monolith-accent'
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -1217,6 +1217,17 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               </p>
             </section>
 
+            <details data-testid="about-licenses" className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 text-[11px] text-neutral-600 dark:text-neutral-400 select-text">
+              <summary className="cursor-pointer text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                Open-source licenses
+              </summary>
+              <p className="mt-2">
+                The app catalog included in App Center is the CasaOS AppStore, copyright IceWhale Technology and its
+                contributors, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+                Product names in app descriptions are adapted to MonolithOS. Each app keeps its own license.
+              </p>
+            </details>
+
             {isAdmin && sysInfo && !sysInfo.installedOnHost && (
               <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
@@ -1236,7 +1247,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       .catch((e: Error) => setErrorMsg(e.message))
                       .finally(() => setDownloadingInstaller(false));
                   }}
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-50"
+                  className="monolith-accent shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{downloadingInstaller ? t('settings.preparing') : t('settings.downloadInstaller')}</span>
@@ -1376,7 +1387,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                     value={updateAdminPassword}
                     onChange={(e) => setUpdateAdminPassword(e.target.value)}
                     placeholder={t('settings.adminPassPlaceholder')}
-                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
                   />
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-1">
@@ -1388,7 +1399,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                       setUpdateAdminPassword('');
                       setUpdateAuthError('');
                     }}
-                    className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-50"
+                    className="monolith-btn rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-50"
                   >
                     {t('settings.cancel')}
                   </button>
@@ -1396,7 +1407,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                     type="submit"
                     data-testid="system-update-modal-submit-btn"
                     disabled={verifyingUpdatePassword || updatingSystem || !updateAdminPassword}
-                    className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-50"
+                    className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-50"
                   >
                     {verifyingUpdatePassword ? t('settings.updatingSystem') : t('settings.confirmAndUpdate')}
                   </button>

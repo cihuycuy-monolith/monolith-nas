@@ -931,6 +931,7 @@ export default function App() {
             onOpenStorageManager={user.role === 'master_admin' ? openStorageManager : undefined}
             onOpenMediaFile={openMediaFileFromFinder}
             onOpenNewWindow={device.mode === 'desktop' ? handleOpenNewFinderWindow : undefined}
+            onUpdatePreferences={handleUpdatePreferences}
             uploadRevision={uploadRevision}
           />
         );

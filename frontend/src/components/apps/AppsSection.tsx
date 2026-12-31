@@ -215,7 +215,7 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
             setError('');
             setEditing(null);
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           {t('settings.apps')}
@@ -241,7 +241,7 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
                   data-testid={`apps-mode-${item}`}
                   onClick={() => setMode(item)}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                    mode === item ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950' : 'text-neutral-500'
+                    mode === item ? 'monolith-accent' : 'text-neutral-500'
                   }`}
                 >
                   {item === 'form' ? t('apps.formTab') : 'YAML'}
@@ -308,7 +308,7 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
             <button
               type="submit"
               disabled={busyId !== null}
-              className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+              className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
             >
               {t('apps.save')}
             </button>
@@ -363,7 +363,7 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
                   const top = Math.min(box.bottom + 4, window.innerHeight - 230);
                   setMenu(menu?.app.id === app.id ? null : { app, top, right: window.innerWidth - box.right });
                 }}
-                className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
+                className="monolith-btn rounded-xl border border-neutral-200 dark:border-neutral-800 p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
               >
                 <MoreHorizontal className="w-4 h-4" />
               </button>
@@ -448,7 +448,7 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
                   type="button"
                   data-testid="apps-confirm-uninstall"
                   onClick={() => uninstall(removing)}
-                  className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950"
+                  className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium"
                 >
                   {t('appCenter.uninstall')}
                 </button>

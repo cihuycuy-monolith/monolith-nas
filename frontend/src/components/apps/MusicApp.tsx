@@ -199,13 +199,13 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
               aria-label="Previous audio"
               disabled={viewerIdx === 0}
               onClick={() => playTrackAt(viewerIdx - 1)}
-              className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30"
+              className="monolith-btn absolute left-3 flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
           )}
 
-          <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 mb-4 shadow-lg">
+          <div className="monolith-accent flex h-20 w-20 items-center justify-center rounded-2xl mb-4 shadow-lg">
             <Disc3 className={`w-10 h-10 ${playing ? 'animate-spin' : ''}`} />
           </div>
           <p className="text-sm font-semibold max-w-md break-words">
@@ -223,7 +223,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
               aria-label="Next audio"
               disabled={viewerIdx >= viewerPlaylist.length - 1}
               onClick={() => playTrackAt(viewerIdx + 1)}
-              className="absolute right-3 flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30"
+              className="monolith-btn absolute right-3 flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -241,7 +241,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('music.searchPlaceholder')}
                 aria-label={t('music.searchPlaceholder')}
-                className="w-full rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white"
+                className="w-full rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-accent dark:focus:ring-accent"
               />
             </div>
             <p data-testid="music-tracks-count" className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums shrink-0">
@@ -274,7 +274,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
                     onClick={() => playTrackAt(fullIdx >= 0 ? fullIdx : idx)}
                     className={`w-full flex items-center justify-between px-4 py-3 text-left text-xs transition-colors ${
                       active
-                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                        ? 'monolith-accent'
                         : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/60'
                     }`}
                   >
@@ -299,7 +299,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
       {/* Bottom Transport Controls */}
       <div className="shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/80 px-4 py-3 space-y-2.5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950">
+          <div className="monolith-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
             <Disc3 className={`w-5 h-5 ${playing ? 'animate-spin' : ''}`} />
           </div>
           <div className="min-w-0 flex-1">
@@ -339,7 +339,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
               aria-label={playing ? 'Pause' : 'Play'}
               disabled={!currentTrack}
               onClick={togglePlay}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 disabled:opacity-40"
+              className="monolith-accent flex h-9 w-9 items-center justify-center rounded-lg disabled:opacity-40"
             >
               {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             </button>
@@ -368,7 +368,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
               if (audioRef.current) audioRef.current.currentTime = v;
               setCurrentTime(v);
             }}
-            className="flex-1 accent-neutral-900 dark:accent-white"
+            className="flex-1 accent-accent dark:accent-accent"
           />
           <div className="hidden sm:flex items-center gap-1.5">
             <Volume2 className="w-3.5 h-3.5 text-neutral-500" />
@@ -384,7 +384,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
                 setVolume(v);
                 if (audioRef.current) audioRef.current.volume = v;
               }}
-              className="w-20 accent-neutral-900 dark:accent-white"
+              className="w-20 accent-accent dark:accent-accent"
             />
           </div>
         </div>

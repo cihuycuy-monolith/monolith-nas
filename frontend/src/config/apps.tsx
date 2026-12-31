@@ -96,7 +96,7 @@ export const APPS: AppDefinition[] = [
     iconUrl: '/icons/app_center.png',
     name: 'App Center',
     category: 'System',
-    description: 'Discover Docker apps from CasaOS catalogs and register Custom Web Apps',
+    description: 'Install Docker apps and register custom web apps',
     defaultSize: { width: 960, height: 640 },
     adminOnly: true,
     icon: Store,
@@ -212,7 +212,7 @@ export const MonolithAppTile: React.FC<{
       data-trash-state={app.id === 'trash' ? (trashFull ? 'full' : 'empty') : undefined}
       className={`${sizeClass} relative flex items-center justify-center overflow-hidden border transition-colors ${
         active
-          ? 'bg-neutral-900 text-white border-neutral-700 dark:bg-white dark:text-neutral-950 dark:border-neutral-300 shadow-md'
+          ? 'monolith-accent shadow-md'
           : 'bg-neutral-100/95 text-neutral-900 border-neutral-300/80 dark:bg-neutral-900/95 dark:text-neutral-100 dark:border-neutral-700/80 shadow-sm'
       }`}
     >

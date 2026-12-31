@@ -33,7 +33,13 @@ export const StorageApp: React.FC<StorageAppProps> = ({
   // Angka kapasitas diperbarui sendiri; tidak ada tombol muat ulang.
   useEffect(() => {
     load();
-    const timer = setInterval(load, 5000);
+    // Satu permintaan pada satu waktu, agar server yang lambat tidak kebanjiran.
+    let busy = false;
+    const timer = setInterval(() => {
+      if (busy || document.hidden) return;
+      busy = true;
+      void Promise.resolve(load()).finally(() => (busy = false));
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 
@@ -58,7 +64,7 @@ export const StorageApp: React.FC<StorageAppProps> = ({
         >
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950">
+              <div className="monolith-accent flex h-10 w-10 items-center justify-center rounded-xl">
                 <HardDrive className="w-5 h-5" />
               </div>
               <div>
@@ -76,7 +82,7 @@ export const StorageApp: React.FC<StorageAppProps> = ({
           {hasQuota && (
             <div className="h-2.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
               <div
-                className="h-full bg-neutral-900 dark:bg-white transition-all"
+                className="monolith-accent h-full transition-all"
                 style={{ width: `${Math.min(100, quotaPct)}%` }}
               />
             </div>
@@ -107,7 +113,7 @@ export const StorageApp: React.FC<StorageAppProps> = ({
           <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-5">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950">
+                <div className="monolith-accent flex h-10 w-10 items-center justify-center rounded-xl">
                   <HardDrive className="w-5 h-5" />
                 </div>
                 <div>
@@ -120,7 +126,7 @@ export const StorageApp: React.FC<StorageAppProps> = ({
 
             <div className="h-2.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden mb-4">
               <div
-                className="h-full bg-neutral-900 dark:bg-white transition-all"
+                className="monolith-accent h-full transition-all"
                 style={{ width: `${Math.min(100, data.usagePercent)}%` }}
               />
             </div>

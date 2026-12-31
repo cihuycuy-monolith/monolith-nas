@@ -65,7 +65,7 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({ homeLabel, disks, lo
                 onClick={() => onChange(place.key, '')}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
                   location === place.key
-                    ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                    ? 'monolith-accent'
                     : 'border-neutral-300 dark:border-neutral-700'
                 }`}
               >

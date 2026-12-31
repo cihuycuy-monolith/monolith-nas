@@ -85,6 +85,7 @@ export interface StorageTargetInfo {
 export type MediaCategory = 'folder' | 'image' | 'video' | 'audio' | 'document' | 'archive' | 'other';
 
 export interface FileEntry {
+  sizePending?: boolean;
   name: string;
   relPath: string;
   scope: FileScope;

@@ -118,7 +118,13 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
 
   useEffect(() => {
     fetchInventory(false);
-    const timer = setInterval(() => fetchInventory(false), 5000);
+    // Satu permintaan pada satu waktu, agar server yang lambat tidak kebanjiran.
+    let busy = false;
+    const timer = setInterval(() => {
+      if (busy || document.hidden) return;
+      busy = true;
+      void Promise.resolve(fetchInventory(false)).finally(() => (busy = false));
+    }, 5000);
     return () => clearInterval(timer);
   }, [fetchInventory]);
 
@@ -284,7 +290,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
           type="button"
           data-testid="storage-scan-btn"
           onClick={() => fetchInventory(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap"
+          className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           <span>{t('storage.scanDisks')}</span>
@@ -347,7 +353,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
               type="button"
               data-testid="disk-detail-back"
               onClick={() => setSelectedDiskPath(null)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{t('storage.backToDisks')}</span>
@@ -361,7 +367,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                     disabled={!selectedDisk.canCreatePartitionTable}
                     data-testid="disk-gpt-init-btn"
                     onClick={() => openModal({ type: 'gpt', disk: selectedDisk })}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
+                    className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
                   >
                     <Disc className="w-3.5 h-3.5" />
                     <span>{t('storage.createGpt')}</span>
@@ -371,7 +377,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                     disabled={!selectedDisk.canCreatePartition}
                     data-testid="disk-create-part-btn"
                     onClick={() => openModal({ type: 'createPart', disk: selectedDisk })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-45"
+                    className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-45"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t('storage.createPartition')}</span>
@@ -382,7 +388,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                       disabled={!selectedDisk.canEject}
                       data-testid="disk-eject-btn"
                       onClick={() => openModal({ type: 'eject', disk: selectedDisk })}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
+                      className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
                     >
                       <Power className="w-3.5 h-3.5" />
                       <span>{t('storage.ejectUsb')}</span>
@@ -397,7 +403,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
           <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950">
+                <div className="monolith-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                   {renderDiskIcon(selectedDisk)}
                 </div>
                 <div className="min-w-0">
@@ -409,7 +415,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                     {selectedDisk.isSystemDisk && (
                       <span
                         data-testid="system-disk-badge"
-                        className="inline-flex items-center gap-1 rounded-md bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 px-2 py-0.5 text-[10px] font-semibold"
+                        className="monolith-accent inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold"
                       >
                         <Shield className="w-3 h-3" />
                         <span>{t('storage.systemDisk')}</span>
@@ -512,7 +518,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                           </span>
                         )}
                         {part.mounted ? (
-                          <span className="rounded-md bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 px-2 py-0.5 text-[10px] font-medium">
+                          <span className="monolith-accent rounded-md px-2 py-0.5 text-[10px] font-medium">
                             {t('storage.mounted')} · {part.readOnly ? t('finder.readOnly') : t('storage.readWrite')}
                           </span>
                         ) : (
@@ -553,7 +559,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                           disabled={!part.canMount}
                           data-testid={`part-mount-${part.name}`}
                           onClick={() => openModal({ type: 'mount', disk: selectedDisk, partition: part })}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 dark:bg-white px-2.5 py-1.5 text-[11px] font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                          className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-40"
                         >
                           <FolderOpen className="w-3 h-3" />
                           <span>{t('storage.mount')}</span>
@@ -565,7 +571,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                               type="button"
                               data-testid={`part-open-fm-${part.name}`}
                               onClick={() => onOpenDiskInFileManager(part.diskId!)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 dark:bg-white px-2.5 py-1.5 text-[11px] font-medium text-white dark:text-neutral-950"
+                              className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"
                             >
                               <ExternalLink className="w-3 h-3" />
                               <span>{t('storage.openInFileManager')}</span>
@@ -577,7 +583,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                               disabled={!part.canUnmount}
                               data-testid={`part-unmount-${part.name}`}
                               onClick={() => handleQuickUnmount(part)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
                             >
                               <span>{t('storage.unmount')}</span>
                             </button>
@@ -592,7 +598,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                             disabled={!part.canFormat}
                             data-testid={`part-format-${part.name}`}
                             onClick={() => openModal({ type: 'format', disk: selectedDisk, partition: part })}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                            className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
                           >
                             <Disc className="w-3 h-3" />
                             <span>{t('storage.format')}</span>
@@ -603,7 +609,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                               disabled={!inventory.capabilities.privilegedActionsReady}
                               data-testid={`part-label-${part.name}`}
                               onClick={() => openModal({ type: 'label', disk: selectedDisk, partition: part })}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
                             >
                               <Tag className="w-3 h-3" />
                               <span>{t('storage.renameLabel')}</span>
@@ -615,7 +621,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                               disabled={!part.canEditPermissions}
                               data-testid={`part-perms-${part.name}`}
                               onClick={() => openModal({ type: 'permissions', disk: selectedDisk, partition: part })}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
                             >
                               <Sliders className="w-3 h-3" />
                               <span>{t('storage.permissions')}</span>
@@ -626,7 +632,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                             disabled={!part.canDelete}
                             data-testid={`part-delete-${part.name}`}
                             onClick={() => openModal({ type: 'deletePart', disk: selectedDisk, partition: part })}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                            className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
                           >
                             <Trash2 className="w-3 h-3" />
                             <span>{t('finder.delete')}</span>
@@ -666,14 +672,14 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                   type="button"
                   data-testid={`disk-row-${disk.name}`}
                   onClick={() => setSelectedDiskPath(disk.path)}
-                  className="w-full text-left rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
+                  className="monolith-btn w-full text-left rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                           disk.isSystemDisk
-                            ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                            ? 'monolith-accent'
                             : 'bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100'
                         }`}
                       >
@@ -688,7 +694,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                           {disk.isSystemDisk && (
                             <span
                               data-testid={`disk-system-badge-${disk.name}`}
-                              className="inline-flex items-center gap-1 rounded bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 px-1.5 py-0.5 text-[10px] font-semibold"
+                              className="monolith-accent inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
                             >
                               <Shield className="w-2.5 h-2.5" />
                               <span>{t('storage.systemDisk')}</span>
@@ -780,7 +786,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                           return t('storage.msgGptCreated', { device: modal.disk.path });
                         })
                       }
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('storage.createGpt')}
                     </button>
@@ -837,7 +843,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                         onClick={() => setPartMode(m.id)}
                         className={`rounded-xl border px-2.5 py-2 text-xs font-medium ${
                           partMode === m.id
-                            ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-950 dark:border-white'
+                            ? 'monolith-accent'
                             : 'border-neutral-300 dark:border-neutral-700'
                         }`}
                       >
@@ -875,7 +881,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                             onClick={() => handleSplitCountChange(n)}
                             className={`rounded-lg border px-2.5 py-1 text-xs ${
                               splitCount === n
-                                ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                                ? 'monolith-accent'
                                 : 'border-neutral-300 dark:border-neutral-700'
                             }`}
                           >
@@ -962,7 +968,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                       type="submit"
                       disabled={busy || !confirmChecked}
                       data-testid="confirm-create-part-btn"
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('storage.createPartition')}
                     </button>
@@ -1108,7 +1114,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                       type="submit"
                       disabled={busy || confirmWord.trim().toUpperCase() !== 'FORMAT'}
                       data-testid="confirm-format-btn"
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('storage.formatNow')}
                     </button>
@@ -1202,7 +1208,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                       type="submit"
                       disabled={busy || !mountFolder.trim()}
                       data-testid="confirm-mount-btn"
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('storage.mount')}
                     </button>
@@ -1246,7 +1252,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('storage.saveLabel')}
                     </button>
@@ -1346,7 +1352,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('storage.applyPermissions')}
                     </button>
@@ -1395,7 +1401,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                           return t('storage.msgPartDeleted', { device: modal.partition.path });
                         })
                       }
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('finder.delete')}
                     </button>
@@ -1428,7 +1434,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                           return t('storage.msgEjected', { device: modal.disk.path });
                         })
                       }
-                      className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                      className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {busy ? t('storage.working') : t('storage.ejectUsb')}
                     </button>

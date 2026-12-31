@@ -389,7 +389,7 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
               if (videoRef.current) videoRef.current.currentTime = val;
               setCurrentTime(val);
             }}
-            className="w-full accent-white cursor-pointer"
+            className="w-full accent-accent cursor-pointer"
           />
           <div className="flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
@@ -447,7 +447,7 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
                   setMuted(v === 0);
                   if (videoRef.current) videoRef.current.volume = v;
                 }}
-                className="w-20 accent-white"
+                className="w-20 accent-accent"
               />
               <button
                 type="button"
@@ -476,7 +476,7 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('videos.searchPlaceholder')}
             aria-label={t('videos.searchPlaceholder')}
-            className="w-full rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white"
+            className="w-full rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-accent dark:focus:ring-accent"
           />
         </div>
 
@@ -529,7 +529,7 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
                           setCurrentTime(0);
                           setDuration(0);
                         }}
-                        className="group flex flex-col gap-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white rounded-xl p-1"
+                        className="group flex flex-col gap-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:focus-visible:ring-accent rounded-xl p-1"
                       >
                         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-900">
                           <VideoThumbnail streamUrl={streamUrl} title={video.name} />

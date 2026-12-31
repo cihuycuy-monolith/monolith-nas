@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --color-accent: #0a7aff;
+}
+
 @layer base {
   :root {
     --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
@@ -103,4 +107,61 @@
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+}
+
+/* One blue for every primary action, selection and status indicator. */
+.monolith-accent {
+  background-image: linear-gradient(180deg, #43a0ff 0%, #0a7aff 100%) !important;
+  color: #fff !important;
+  border-color: #0968d9 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.dark .monolith-accent {
+  background-image: linear-gradient(180deg, #2b8cff 0%, #0768e0 100%) !important;
+  border-color: #0456bd !important;
+}
+.monolith-accent:active:not(:disabled) {
+  filter: brightness(0.9);
+}
+
+/* Secondary buttons in the style of macOS Sierra. */
+.monolith-btn {
+  background-image: linear-gradient(180deg, #ffffff 0%, #f1f1f3 100%) !important;
+  border-color: rgba(0, 0, 0, 0.13) rgba(0, 0, 0, 0.13) rgba(0, 0, 0, 0.24) !important;
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.09);
+}
+.monolith-btn:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #ffffff 0%, #e9e9ec 100%) !important;
+}
+.dark .monolith-btn {
+  background-image: linear-gradient(180deg, #47474c 0%, #38383d 100%) !important;
+  border-color: rgba(0, 0, 0, 0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.dark .monolith-btn:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #515156 0%, #404045 100%) !important;
+}
+.monolith-btn:active:not(:disabled) {
+  background-image: linear-gradient(180deg, #43a0ff 0%, #0a7aff 100%) !important;
+  color: #fff !important;
+}
+
+/* Menu rows highlight in the same blue as macOS menus. */
+.monolith-menu-item:hover:not(:disabled),
+.monolith-menu-item:focus-visible {
+  background-color: #0a7aff !important;
+  color: #fff !important;
+  outline: none;
+}
+.monolith-menu-item:hover:not(:disabled) *,
+.monolith-menu-item:focus-visible * {
+  color: #fff !important;
+}
+
+/* Pictures of the interface are not for dragging out or saving. */
+img,
+svg {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }

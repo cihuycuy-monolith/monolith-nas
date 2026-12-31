@@ -85,7 +85,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       <button
         type="button"
         onClick={install}
-        className={`inline-flex items-center gap-2 rounded-lg bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 ${
+        className={`monolith-accent inline-flex items-center gap-2 rounded-lg font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 ${
           compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
         }`}
       >
@@ -121,7 +121,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full rounded-lg bg-neutral-900 dark:bg-white py-2.5 text-sm font-medium text-white dark:text-neutral-950"
+                className="monolith-accent mt-5 w-full rounded-lg py-2.5 text-sm font-medium"
               >
                 {t('panel.done')}
               </button>

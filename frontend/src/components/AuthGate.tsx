@@ -102,7 +102,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   .catch((err: Error) => setError(err.message))
                   .finally(() => setDownloadingInstaller(false));
               }}
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-neutral-950 dark:bg-white px-3.5 py-2 text-xs font-semibold text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+              className="monolith-accent shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{downloadingInstaller ? t('auth.preparing') : t('auth.downloadSh')}</span>
@@ -112,7 +112,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
         <main className="w-full rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 monolith-glass p-7 sm:p-9 shadow-2xl">
         <div className="flex items-center gap-3 mb-7">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950">
+          <div className="monolith-accent flex h-10 w-10 items-center justify-center rounded-xl">
             {mode === 'setup' ? <ShieldCheck className="w-5 h-5" /> : <Server className="w-5 h-5" />}
           </div>
           <div>
@@ -151,7 +151,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 onChange={(e) => setNasName(e.target.value)}
                 placeholder="MONOLITH"
                 maxLength={48}
-                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
               />
             </div>
           )}
@@ -168,7 +168,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder={mode === 'setup' ? 'admin' : 'username'}
-              className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+              className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
             />
           </div>
 
@@ -183,7 +183,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder={t('auth.displayNamePlaceholder')}
-                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
               />
             </div>
           )}
@@ -202,7 +202,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === 'setup' ? t('auth.minChars') : t('auth.enterPassword')}
-                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 pl-3.5 pr-10 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 pl-3.5 pr-10 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
               />
               <button
                 type="button"
@@ -229,7 +229,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder={t('auth.reenterPassword')}
-                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
               />
             </div>
           )}
@@ -237,7 +237,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-950 dark:bg-white py-2.5 px-4 text-sm font-semibold text-white dark:text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="monolith-accent mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             <Lock className="w-4 h-4" />
             <span>

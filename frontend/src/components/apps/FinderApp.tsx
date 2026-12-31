@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AppWindow,
   ArrowDown,
   ArrowUp,
   ArrowUpLeft,
@@ -12,7 +11,6 @@ import {
   Edit3,
   Eye,
   File,
-  FilePlus,
   FileText,
   Film,
   Folder,
@@ -20,8 +18,6 @@ import {
   FolderUp,
   HardDrive,
   Info,
-  LayoutGrid,
-  List,
   Lock,
   Move,
   Music,
@@ -42,6 +38,7 @@ import type {
   SafeUser,
   TrashItem,
   UploadEnqueuePayload,
+  UserPreferences,
 } from '../../types/monolith';
 import { apiRequest, getFileStreamUrl } from '../../utils/api';
 import { formatBytes, getBreadcrumbs } from '../../utils/format';
@@ -54,6 +51,8 @@ import {
 } from '../icons/MonolithIcons';
 import { FolderPicker } from './FolderPicker';
 import { FilePreviewModal } from './FilePreviewModal';
+import { PopupMenu, type MenuItem } from './PopupMenu';
+import { ShareDialog } from './ShareDialog';
 
 const FINDER_DRAG_MIME = 'application/x-monolith-finder-items';
 
@@ -86,6 +85,7 @@ interface FinderAppProps {
   onOpenStorageManager?: () => void;
   onOpenMediaFile?: (entry: FileEntry, siblingMedia: FileEntry[]) => void;
   onOpenNewWindow?: () => void;
+  onUpdatePreferences?: (prefs: UserPreferences) => Promise<void>;
   uploadRevision?: number;
 }
 
@@ -101,6 +101,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
   onOpenStorageManager,
   onOpenMediaFile,
   onOpenNewWindow,
+  onUpdatePreferences,
   uploadRevision = 0,
 }) => {
   const { t, formatRelativeTime, formatDateTime } = useI18n();
@@ -156,6 +157,10 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     initialContext?.highlightRelPath || null
   );
 
+  const [menu, setMenu] = useState<{ x: number; y: number; entry: FileEntry | null } | null>(null);
+  const [shareTarget, setShareTarget] = useState<{ path: string; name: string; file?: string } | null>(null);
+  const [notice, setNotice] = useState('');
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const directoryBodyRef = useRef<HTMLDivElement>(null);
@@ -209,10 +214,14 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     }
   }, [onTrashCountChange]);
 
-  const loadDirectory = useCallback(async () => {
+  const listRequestRef = useRef(0);
+  const loadDirectory = useCallback(async (quiet = false) => {
     if (activeView !== 'files') return;
-    setLoading(true);
-    setError('');
+    const request = ++listRequestRef.current;
+    if (!quiet) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const effectiveScope = isAdmin ? scope : 'personal';
       const qs = new URLSearchParams({
@@ -226,14 +235,21 @@ export const FinderApp: React.FC<FinderAppProps> = ({
         qs.set('diskId', diskId);
       }
       const res = await apiRequest<{ items: FileEntry[]; total: number }>(`/api/files/list?${qs.toString()}`);
+      if (request !== listRequestRef.current) return;
       setItems(res.items);
-      setSelected([]);
+      if (!quiet) setSelected([]);
     } catch (err: unknown) {
-      setError((err as Error).message || 'Failed to load directory.');
+      if (!quiet) setError((err as Error).message || 'Failed to load directory.');
     } finally {
-      setLoading(false);
+      if (request === listRequestRef.current) setLoading(false);
     }
   }, [activeView, isAdmin, scope, diskId, relPath, search, sortBy, sortDir]);
+
+  useEffect(() => {
+    if (loading || !items.some((item) => item.sizePending)) return;
+    const timer = setTimeout(() => void loadDirectory(true), 2000);
+    return () => clearTimeout(timer);
+  }, [items, loading, loadDirectory]);
 
   useEffect(() => {
     loadDisks(false);
@@ -648,6 +664,123 @@ export const FinderApp: React.FC<FinderAppProps> = ({
   const selectionHasPermanent = selectedEntries.some((i) => i.isPermanent);
   const breadcrumbs = getBreadcrumbs(relPath);
 
+  const sizeLabel = (entry: FileEntry) =>
+    entry.isDir && entry.sizePending ? '…' : formatBytes(entry.sizeBytes);
+
+  const openTransfer = (mode: 'copy' | 'move') => {
+    setTransferMode(mode);
+    setTransferTargetKey('personal');
+    setTransferPath('');
+    setModalMode('transfer');
+  };
+
+  const openContextMenu = (e: React.MouseEvent, entry: FileEntry) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!selected.includes(entry.relPath)) setSelected([entry.relPath]);
+    setMenu({ x: e.clientX, y: e.clientY, entry });
+  };
+
+  const openShare = (entry: FileEntry) => {
+    if (entry.isDir) {
+      setShareTarget({ path: entry.relPath, name: entry.name });
+      return;
+    }
+    const path = entry.relPath.slice(0, Math.max(0, entry.relPath.lastIndexOf('/')));
+    setShareTarget({ path, name: path.split('/').pop() || '', file: entry.name });
+  };
+
+  const setAsWallpaper = async (entry: FileEntry) => {
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch(getFileStreamUrl({ scope, diskId, relPath: entry.relPath }), { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('Failed to read the picture.');
+      const form = new FormData();
+      form.append('wallpaper', await response.blob(), entry.name);
+      const res = await apiRequest<{ preferences: UserPreferences }>('/api/settings/wallpaper', { method: 'POST', body: form });
+      await onUpdatePreferences?.(res.preferences);
+      setNotice(t('finder.wallpaperSet'));
+    } catch (err: unknown) {
+      setError((err as Error).message);
+    }
+  };
+
+  const contextItems = (entry: FileEntry): MenuItem[] => {
+    const many = selected.length > 1;
+    const movable = canWrite && !selectionHasPermanent;
+    const list: MenuItem[] = [];
+    if (!many) list.push({ label: t('finder.open'), onSelect: () => openEntry(entry) });
+    list.push({ label: t('finder.copyTo'), testId: 'menu-copy', onSelect: () => openTransfer('copy') });
+    if (movable) {
+      list.push({ label: t('finder.moveTo'), testId: 'menu-move', onSelect: () => openTransfer('move') });
+      list.push({ label: t('finder.delete'), testId: 'menu-delete', onSelect: () => void handleDelete(selected) });
+    }
+    list.push({ label: t('finder.clear'), testId: 'menu-clear', onSelect: () => setSelected([]) });
+    if (!many) {
+      list.push('separator');
+      if (isAdmin) list.push({ label: t('finder.shareSmb'), testId: 'menu-share', onSelect: () => openShare(entry) });
+      if (entry.category === 'image' && onUpdatePreferences) {
+        list.push({ label: t('finder.setWallpaper'), testId: 'menu-wallpaper', onSelect: () => void setAsWallpaper(entry) });
+      }
+      if (movable) {
+        list.push({
+          label: t('finder.rename'),
+          onSelect: () => {
+            setRenameTarget(entry);
+            setModalInput(entry.name);
+            setModalMode('rename');
+          },
+        });
+      }
+      list.push({ label: t('finder.properties'), onSelect: () => setInfoItem(entry) });
+    }
+    return list;
+  };
+
+  const toolbarItems = (): MenuItem[] => {
+    const list: MenuItem[] = [
+      { label: t('finder.viewList'), testId: 'menu-view-list', checked: viewMode === 'list', onSelect: () => setViewMode('list') },
+      { label: t('finder.viewGrid'), testId: 'menu-view-grid', checked: viewMode === 'grid', onSelect: () => setViewMode('grid') },
+    ];
+    if (onOpenNewWindow) {
+      list.push('separator', { label: t('finder.newWindow'), testId: 'finder-new-window-btn', onSelect: onOpenNewWindow });
+    }
+    if (canWrite) {
+      list.push(
+        'separator',
+        { label: t('finder.newFolder'), testId: 'menu-new-folder', onSelect: () => { setModalInput(''); setModalMode('newFolder'); } },
+        { label: t('finder.newNote'), testId: 'menu-new-note', onSelect: () => { setModalInput(''); setNoteContent(''); setModalMode('newNote'); } },
+        { label: t('finder.uploadFolder'), testId: 'menu-upload-folder', onSelect: () => folderInputRef.current?.click() },
+        { label: t('finder.uploadFiles'), testId: 'menu-upload-files', onSelect: () => fileInputRef.current?.click() }
+      );
+    }
+    return list;
+  };
+
+  const sortHeader = (key: typeof sortBy, label: string, className = '', right = false) => (
+    <th
+      aria-sort={sortBy === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={`py-2 font-medium ${right ? 'text-right' : ''} ${className}`}
+    >
+      <button
+        type="button"
+        data-testid={`sort-${key}`}
+        onClick={() => {
+          if (sortBy === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+          else {
+            setSortBy(key);
+            setSortDir('asc');
+          }
+        }}
+        className={`inline-flex items-center gap-1 rounded px-1 -mx-1 ${sortBy === key ? 'text-accent font-semibold' : 'hover:text-accent'}`}
+      >
+        {label}
+        {sortBy === key && (sortDir === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
+      </button>
+    </th>
+  );
+
   return (
     <div
       data-testid="finder-window-root"
@@ -792,7 +925,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                 }}
                 className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors ${
                   activeView === 'files' && scope === 'personal'
-                    ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-sm'
+                    ? 'monolith-accent shadow-sm'
                     : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
                 }`}
               >
@@ -819,7 +952,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                       }}
                       className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
                         isActive
-                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-sm'
+                          ? 'monolith-accent shadow-sm'
                           : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
                       }`}
                     >
@@ -867,7 +1000,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               }}
               className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors ${
                 activeView === 'trash'
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-sm'
+                  ? 'monolith-accent shadow-sm'
                   : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
               }`}
             >
@@ -929,7 +1062,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmEmptyTrash(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   <TrashEmptyIcon className="w-3.5 h-3.5" />
                   {t('finder.emptyTrash')}
@@ -998,7 +1131,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRestoreTrash(item.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                            className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             {t('finder.restore')}
@@ -1006,7 +1139,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           <button
                             type="button"
                             onClick={() => handlePurgeTrashItem(item.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                            className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                           >
                             {t('finder.deletePermanently')}
                           </button>
@@ -1101,98 +1234,23 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={t('finder.searchPlaceholder')}
                     aria-label={t('finder.searchPlaceholder')}
-                    className="w-36 sm:w-44 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white"
+                    className="w-36 sm:w-44 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-accent dark:focus:ring-accent"
                   />
                 </div>
 
-                <select
-                  aria-label="Sort files by"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as 'name' | 'size' | 'modified' | 'type')}
-                  className="rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-xs"
-                >
-                  <option value="name">{t('finder.sortName')}</option>
-                  <option value="modified">{t('finder.sortModified')}</option>
-                  <option value="size">{t('finder.sortSize')}</option>
-                  <option value="type">{t('finder.sortType')}</option>
-                </select>
-
                 <button
                   type="button"
-                  aria-label="Toggle sort direction"
-                  onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  data-testid="finder-more-btn"
+                  aria-label={t('finder.more')}
+                  aria-haspopup="menu"
+                  onClick={(e) => {
+                    const box = e.currentTarget.getBoundingClientRect();
+                    setMenu({ x: box.right - 190, y: box.bottom + 4, entry: null });
+                  }}
+                  className="monolith-btn flex h-8 w-9 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 text-base font-bold leading-none"
                 >
-                  {sortDir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />}
+                  <span aria-hidden="true" className="-mt-1.5">...</span>
                 </button>
-
-                <button
-                  type="button"
-                  aria-label={viewMode === 'list' ? 'Switch to Grid View' : 'Switch to List View'}
-                  onClick={() => setViewMode((v) => (v === 'list' ? 'grid' : 'list'))}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                >
-                  {viewMode === 'list' ? <LayoutGrid className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
-                </button>
-
-                {onOpenNewWindow && (
-                  <button
-                    type="button"
-                    data-testid="finder-new-window-btn"
-                    aria-label="Open New File Manager Window"
-                    title="New Window"
-                    onClick={onOpenNewWindow}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                  >
-                    <AppWindow className="w-3.5 h-3.5" />
-                  </button>
-                )}
-
-                {canWrite && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label={t('finder.newFolder')}
-                      onClick={() => {
-                        setModalInput('');
-                        setModalMode('newFolder');
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap shrink-0"
-                    >
-                      <FolderPlus className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">{t('finder.newFolder')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t('finder.newNote')}
-                      onClick={() => {
-                        setModalInput('');
-                        setNoteContent('');
-                        setModalMode('newNote');
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap shrink-0"
-                    >
-                      <FilePlus className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">{t('finder.newNote')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => folderInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 whitespace-nowrap shrink-0"
-                    >
-                      <FolderUp className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">{t('finder.uploadFolder')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 whitespace-nowrap shrink-0"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{t('finder.uploadFiles')}</span>
-                    </button>
-                  </>
-                )}
               </div>
             </div>
 
@@ -1209,7 +1267,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                       setTransferPath('');
                       setModalMode('transfer');
                     }}
-                    className="inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2.5 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                    className="monolith-btn inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2.5 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                   >
                     <Copy className="w-3 h-3" />
                     {t('finder.copyTo')}
@@ -1224,7 +1282,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           setTransferPath('');
                           setModalMode('transfer');
                         }}
-                        className="inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2.5 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                        className="monolith-btn inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2.5 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                       >
                         <Move className="w-3 h-3" />
                         {t('finder.moveTo')}
@@ -1232,7 +1290,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDelete(selected)}
-                        className="inline-flex items-center gap-1 rounded-md bg-neutral-900 dark:bg-white px-2.5 py-1 text-white dark:text-neutral-950 font-medium"
+                        className="monolith-accent inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium"
                       >
                         <Trash2 className="w-3 h-3" />
                         {t('finder.delete')}
@@ -1250,6 +1308,15 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               <div role="alert" className="flex items-center justify-between border-b border-neutral-300 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 px-4 py-2 text-xs">
                 <span>{error}</span>
                 <button type="button" aria-label="Dismiss error" onClick={() => setError('')} className="p-1">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {notice && (
+              <div role="status" className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-4 py-2 text-xs">
+                <span>{notice}</span>
+                <button type="button" aria-label="Dismiss message" onClick={() => setNotice('')} className="p-1">
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -1277,7 +1344,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-neutral-950"
+                        className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         {t('finder.uploadFiles')}
@@ -1314,13 +1381,13 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           aria-label="Select all items"
                           checked={selected.length === items.length && items.length > 0}
                           onChange={(e) => setSelected(e.target.checked ? items.map((i) => i.relPath) : [])}
-                          className="rounded border-neutral-400 accent-neutral-900 dark:accent-neutral-200 cursor-pointer"
+                          className="rounded border-neutral-400 accent-accent dark:accent-accent cursor-pointer"
                         />
                       </th>
-                      <th className="py-2 font-medium">{t('finder.colName')}</th>
-                      <th className="py-2 font-medium hidden sm:table-cell">{t('finder.colKind')}</th>
-                      <th className="py-2 font-medium text-right hidden md:table-cell">{t('finder.colSize')}</th>
-                      <th className="py-2 font-medium text-right hidden lg:table-cell">{t('finder.colModified')}</th>
+                      {sortHeader('name', t('finder.colName'))}
+                      {sortHeader('type', t('finder.colKind'), 'hidden sm:table-cell')}
+                      {sortHeader('size', t('finder.colSize'), 'hidden md:table-cell', true)}
+                      {sortHeader('modified', t('finder.colModified'), 'hidden lg:table-cell', true)}
                       <th className="py-2 pr-2 text-right font-medium">{t('finder.colActions')}</th>
                     </tr>
                   </thead>
@@ -1337,6 +1404,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           data-finder-dir={entry.isDir ? 'true' : 'false'}
                           data-finder-highlighted={isHighlighted ? 'true' : 'false'}
                           draggable={canDragEntry}
+                          onContextMenu={(e) => openContextMenu(e, entry)}
                           onDragStart={(e) => handleEntryDragStart(e, entry)}
                           onDragEnd={handleEntryDragEnd}
                           onDragOver={(e) => {
@@ -1374,9 +1442,9 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           }}
                           className={`border-b border-neutral-100 dark:border-neutral-900 transition-colors ${
                             isFolderDropTarget
-                              ? 'bg-neutral-200/80 dark:bg-neutral-800/80 ring-1 ring-inset ring-neutral-900 dark:ring-white'
+                              ? 'bg-neutral-200/80 dark:bg-neutral-800/80 ring-1 ring-inset ring-accent dark:ring-accent'
                               : isHighlighted
-                                ? 'bg-neutral-100 dark:bg-neutral-900 ring-2 ring-inset ring-neutral-900 dark:ring-white'
+                                ? 'bg-neutral-100 dark:bg-neutral-900 ring-2 ring-inset ring-accent dark:ring-accent'
                                 : isSel
                                   ? 'bg-neutral-100 dark:bg-neutral-900'
                                   : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/60'
@@ -1388,7 +1456,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                               aria-label={`Select ${entry.name}`}
                               checked={isSel}
                               onChange={() => toggleSelect(entry)}
-                              className="rounded border-neutral-400 accent-neutral-900 dark:accent-neutral-200 cursor-pointer"
+                              className="rounded border-neutral-400 accent-accent dark:accent-accent cursor-pointer"
                             />
                           </td>
                           <td className="py-2 pr-3 max-w-[240px]">
@@ -1419,7 +1487,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                                   : t('finder.fileKind')}
                           </td>
                           <td className="py-2 text-right font-mono tabular-nums text-neutral-600 dark:text-neutral-400 hidden md:table-cell">
-                            {entry.isDir ? '—' : formatBytes(entry.sizeBytes)}
+                            {sizeLabel(entry)}
                           </td>
                           <td className="py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400 hidden lg:table-cell">
                             {formatRelativeTime(entry.modifiedAt)}
@@ -1514,6 +1582,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                         data-finder-dir={entry.isDir ? 'true' : 'false'}
                         data-finder-highlighted={isHighlighted ? 'true' : 'false'}
                         draggable={canDragEntry}
+                        onContextMenu={(e) => openContextMenu(e, entry)}
                         onDragStart={(e) => handleEntryDragStart(e, entry)}
                         onDragEnd={handleEntryDragEnd}
                         onDragOver={(e) => {
@@ -1551,11 +1620,11 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                         }}
                         className={`group relative flex flex-col justify-between rounded-xl border p-3 transition-colors ${
                           isFolderDropTarget
-                            ? 'border-neutral-900 dark:border-white bg-neutral-200/80 dark:bg-neutral-800/80 ring-2 ring-neutral-900 dark:ring-white'
+                            ? 'border-accent dark:border-accent bg-neutral-200/80 dark:bg-neutral-800/80 ring-2 ring-accent dark:ring-accent'
                             : isHighlighted
-                              ? 'border-neutral-900 dark:border-white bg-neutral-100 dark:bg-neutral-900 ring-2 ring-neutral-900 dark:ring-white'
+                              ? 'border-accent dark:border-accent bg-neutral-100 dark:bg-neutral-900 ring-2 ring-accent dark:ring-accent'
                               : isSel
-                                ? 'border-neutral-900 dark:border-white bg-neutral-100 dark:bg-neutral-900'
+                                ? 'border-accent dark:border-accent bg-neutral-100 dark:bg-neutral-900'
                                 : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900/50'
                         }`}
                       >
@@ -1566,7 +1635,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                             onClick={() => toggleSelect(entry)}
                             className={`flex h-5 w-5 items-center justify-center rounded border text-[10px] ${
                               isSel
-                                ? 'bg-neutral-900 border-neutral-900 text-white dark:bg-white dark:border-white dark:text-neutral-950'
+                                ? 'monolith-accent'
                                 : 'border-neutral-300 dark:border-neutral-700'
                             }`}
                           >
@@ -1602,6 +1671,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                             <img
                               src={getFileStreamUrl({ scope, diskId, relPath: entry.relPath })}
                               alt={entry.name}
+                              draggable={false}
                               referrerPolicy="no-referrer"
                               className="h-16 w-full rounded-lg object-cover bg-neutral-200 dark:bg-neutral-800"
                             />
@@ -1612,7 +1682,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           )}
                           <span className="w-full truncate text-xs font-medium">{entry.name}</span>
                           <span className="text-[11px] text-neutral-500 tabular-nums">
-                            {entry.isPermanent ? t('finder.protected') : entry.isDir ? t('finder.folderKind') : formatBytes(entry.sizeBytes)}
+                            {entry.isPermanent ? `${t('finder.protected')} · ${sizeLabel(entry)}` : sizeLabel(entry)}
                           </span>
                         </button>
                       </div>
@@ -1697,7 +1767,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               <div className="flex justify-between gap-4">
                 <dt className="text-neutral-500">{t('finder.size')}</dt>
                 <dd className="font-mono tabular-nums text-right">
-                  {infoItem.isDir ? t('finder.directory') : `${formatBytes(infoItem.sizeBytes)} (${infoItem.sizeBytes.toLocaleString()} B)`}
+                  {infoItem.isDir && infoItem.sizePending ? '…' : `${formatBytes(infoItem.sizeBytes)} (${infoItem.sizeBytes.toLocaleString()} B)`}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
@@ -1732,7 +1802,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               <button
                 type="button"
                 onClick={handleEmptyTrash}
-                className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium"
               >
                 {t('finder.emptyPermanently')}
               </button>
@@ -1777,7 +1847,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                    className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium"
                   >
                     {t('finder.create')}
                   </button>
@@ -1822,7 +1892,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                    className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium"
                   >
                     {t('finder.saveFile')}
                   </button>
@@ -1853,7 +1923,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                    className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium"
                   >
                     {t('finder.rename')}
                   </button>
@@ -1887,7 +1957,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                     type="submit"
                     data-testid="transfer-submit"
                     disabled={transferMode === 'move' && transferTargetKey === sourceKey && transferPath === relPath}
-                    className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                    className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium disabled:opacity-40"
                   >
                     {transferMode === 'move' ? t('finder.moveHere') : t('finder.copyHere')}
                   </button>
@@ -1897,6 +1967,26 @@ export const FinderApp: React.FC<FinderAppProps> = ({
           </div>
         </div>,
         document.body
+      )}
+
+      {menu && (
+        <PopupMenu
+          x={menu.x}
+          y={menu.y}
+          items={menu.entry ? contextItems(menu.entry) : toolbarItems()}
+          onClose={() => setMenu(null)}
+        />
+      )}
+
+      {shareTarget && (
+        <ShareDialog
+          scope={scope}
+          diskId={diskId}
+          folderPath={shareTarget.path}
+          folderName={shareTarget.name}
+          fileName={shareTarget.file}
+          onClose={() => setShareTarget(null)}
+        />
       )}
 
       {previewFile && (

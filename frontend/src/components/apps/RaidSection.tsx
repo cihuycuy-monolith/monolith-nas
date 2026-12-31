@@ -24,8 +24,8 @@ const MINIMUM: Record<number, number> = { 0: 2, 1: 2, 5: 3, 10: 4 };
 
 const card = 'rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-2.5';
 const field = 'w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-2 text-xs';
-const primary = 'inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-45';
-const secondary = 'inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45';
+const primary = 'monolith-accent inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-45';
+const secondary = 'monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45';
 
 export const RaidSection: React.FC<{ inventory: StorageInventory; onChanged: (next: StorageInventory) => void }> = ({ inventory, onChanged }) => {
   const { language } = useI18n();

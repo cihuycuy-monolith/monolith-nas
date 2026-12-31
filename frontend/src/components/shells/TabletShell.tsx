@@ -142,7 +142,7 @@ export const TabletShell: React.FC<TabletShellProps> = ({
             {isUploading && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-0 h-[2px] bg-neutral-900 dark:bg-white transition-all duration-200"
+                className="monolith-accent absolute bottom-0 left-0 h-[2px] transition-all duration-200"
                 style={{ width: `${uploadPercent}%` }}
               />
             )}
@@ -200,7 +200,7 @@ export const TabletShell: React.FC<TabletShellProps> = ({
                   <button
                     type="button"
                     onClick={() => setPickingSplit(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                   >
                     <Columns2 className="w-3.5 h-3.5" />
                     {t('shell.splitView')}
@@ -340,7 +340,7 @@ export const TabletShell: React.FC<TabletShellProps> = ({
                       onSelectSecondary(app.id);
                       setPickingSplit(false);
                     }}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    className="monolith-btn flex flex-col items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                   >
                     <MonolithAppTile app={app} size="sm" />
                     <span className="text-xs font-medium">{getAppDisplayName(app.id, t, installedApps)}</span>

@@ -309,7 +309,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string; appsCount?: number };
       if (!res.ok) {
-        throw new Error(json.error || 'Failed to upload CasaOS catalog ZIP.');
+        throw new Error(json.error || 'Failed to upload the app catalog ZIP.');
       }
       setActionMessage(`Imported ${json.appsCount ?? 0} application(s).`);
       await loadAll();
@@ -450,7 +450,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
         <button
           type="submit"
           disabled={submittingInstall}
-          className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+          className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
         >
           {submittingInstall ? t('appCenter.installing') : t('appCenter.installNow')}
         </button>
@@ -467,9 +467,6 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
             <Store className="w-4 h-4 text-neutral-700 dark:text-neutral-300 shrink-0" />
             <h1 className="text-sm font-semibold tracking-tight truncate">{t('app.app_center')}</h1>
           </div>
-          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
-            {t('appCenter.subtitle')}
-          </p>
         </div>
 
       </header>
@@ -493,7 +490,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
               }}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 tab === item.id
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                  ? 'monolith-accent'
                   : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
               }`}
             >
@@ -539,7 +536,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
               <div
-                className="h-full rounded-full bg-neutral-900 dark:bg-white transition-[width] duration-300"
+                className="monolith-accent h-full rounded-full transition-[width] duration-300"
                 style={{ width: `${activeJob.progress}%` }}
               />
             </div>
@@ -580,14 +577,14 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('appCenter.searchCatalog')}
-                  className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
                 />
               </div>
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 aria-label={t('appCenter.allCategories')}
-                className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
               >
                 <option value="all">{t('appCenter.allCategories')}</option>
                 {categories
@@ -644,7 +641,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                     <button
                       type="button"
                       onClick={() => zipInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                      className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>{t('appCenter.uploadZip')}</span>
@@ -658,8 +655,8 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                     required
                     value={newSourceName}
                     onChange={(e) => setNewSourceName(e.target.value)}
-                    placeholder="CasaOS Store"
-                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                    placeholder="App source"
+                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
                   />
                   <input
                     type="url"
@@ -667,12 +664,12 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                     value={newSourceUrl}
                     onChange={(e) => setNewSourceUrl(e.target.value)}
                     placeholder="https://example.com/appstore.zip"
-                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
                   />
                   <button
                     type="submit"
                     disabled={addingSource}
-                    className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+                    className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
                   >
                     {t('appCenter.sync')}
                   </button>
@@ -701,7 +698,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                         type="button"
                         disabled={syncingSourceId === src.id}
                         onClick={() => void handleSyncSource(src.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
+                        className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
                       >
                         <RefreshCw className={`w-3 h-3 ${syncingSourceId === src.id ? 'animate-spin' : ''}`} />
                         <span>{t('appCenter.sync')}</span>
@@ -711,7 +708,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                           type="button"
                           onClick={() => void handleDeleteSource(src.id)}
                           aria-label={t('finder.delete')}
-                          className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                          className="monolith-btn rounded-xl border border-neutral-200 dark:border-neutral-800 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

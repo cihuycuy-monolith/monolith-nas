@@ -41,7 +41,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 
   return (
     <div
-      className={`${dims.box} relative shrink-0 overflow-hidden flex items-center justify-center bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 font-semibold ${dims.text} ${className}`}
+      className={`monolith-accent ${dims.box} relative shrink-0 overflow-hidden flex items-center justify-center font-semibold ${dims.text} ${className}`}
     >
       {avatarUrl && !imgFailed ? (
         <img

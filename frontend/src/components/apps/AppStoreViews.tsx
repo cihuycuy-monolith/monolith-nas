@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Box, ExternalLink } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Box, ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { AppId, CatalogAppItem, InstalledAppItem } from '../../types/monolith';
 
@@ -75,7 +76,7 @@ const ActionButton: React.FC<StoreProps & { app: CatalogAppItem; label: string; 
       className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold disabled:opacity-40 ${
         existing
           ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100'
-          : 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+          : 'monolith-accent'
       }`}
     >
       {existing ? t('appCenter.openApp') : label}
@@ -106,6 +107,114 @@ const Row: React.FC<StoreProps & { app: CatalogAppItem; testIds?: boolean }> = (
   );
 };
 
+// Aplikasi unggulan: satu per layar, bergeser sendiri, bisa digeser dengan panah.
+const Featured: React.FC<{ apps: CatalogAppItem[]; onSelect: (app: CatalogAppItem) => void }> = ({ apps, onSelect }) => {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const count = apps.length;
+  const current = index % count;
+  const move = (step: number) => setIndex((i) => ((i % count) + step + count) % count);
+
+  useEffect(() => {
+    if (paused || count < 2) return;
+    const timer = setTimeout(() => setIndex((i) => (i + 1) % count), 5000);
+    return () => clearTimeout(timer);
+  }, [index, paused, count]);
+
+  const arrow =
+    'monolith-btn absolute top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-700 opacity-90 hover:opacity-100';
+  return (
+    <div
+      data-testid="appstore-featured"
+      className="relative overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${current * 100}%)` }}>
+        {apps.map((app, i) => (
+          <button
+            key={app.id}
+            type="button"
+            tabIndex={i === current ? 0 : -1}
+            aria-hidden={i !== current}
+            onClick={() => onSelect(app)}
+            className="w-full shrink-0 text-left"
+          >
+            <div className="h-44 sm:h-56">
+              <Picture url={app.thumbnail || app.screenshots[0]} className="h-full w-full object-cover" />
+            </div>
+            <div className="flex items-center gap-3 bg-white dark:bg-neutral-950 px-4 py-3">
+              <Icon url={app.iconUrl} size="h-10 w-10" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{app.name}</span>
+                <span className="block truncate text-[11px] text-neutral-500">{app.tagline}</span>
+              </span>
+            </div>
+          </button>
+        ))}
+      </div>
+      {count > 1 && (
+        <>
+          <button type="button" data-testid="featured-prev" aria-label="Previous" onClick={() => move(-1)} className={`${arrow} left-2`}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button type="button" data-testid="featured-next" aria-label="Next" onClick={() => move(1)} className={`${arrow} right-2`}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          <div className="absolute bottom-3 right-4 flex gap-1.5">
+            {apps.map((app, i) => (
+              <button
+                key={app.id}
+                type="button"
+                aria-label={app.name}
+                onClick={() => setIndex(i)}
+                className={`h-1.5 rounded-full transition-all ${i === current ? 'w-4 bg-accent' : 'w-1.5 bg-neutral-300 dark:bg-neutral-700'}`}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+// Screenshot diperbesar; panah atau tombol keyboard untuk berpindah.
+const Lightbox: React.FC<{ urls: string[]; start: number; onClose: () => void }> = ({ urls, start, onClose }) => {
+  const [index, setIndex] = useState(start);
+  const move = useCallback((step: number) => setIndex((i) => (i + step + urls.length) % urls.length), [urls.length]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft') move(-1);
+      if (e.key === 'ArrowRight') move(1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [move, onClose]);
+
+  const arrow = 'absolute top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white hover:bg-accent';
+  return createPortal(
+    <div data-testid="screenshot-viewer" role="dialog" aria-modal="true" className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/85 p-4" onClick={onClose}>
+      <img src={urls[index]} alt="" referrerPolicy="no-referrer" className="max-h-full max-w-full rounded-lg" onClick={(e) => e.stopPropagation()} />
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute right-4 top-4 rounded-full bg-black/60 p-2 text-white hover:bg-accent">
+        <X className="h-5 w-5" />
+      </button>
+      {urls.length > 1 && (
+        <>
+          <button type="button" aria-label="Previous screenshot" onClick={(e) => { e.stopPropagation(); move(-1); }} className={`${arrow} left-4`}>
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button type="button" aria-label="Next screenshot" onClick={(e) => { e.stopPropagation(); move(1); }} className={`${arrow} right-4`}>
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </>
+      )}
+    </div>,
+    document.body
+  );
+};
+
 // Halaman depan toko: aplikasi unggulan dan rekomendasi.
 export const StoreHome: React.FC<StoreProps & { apps: CatalogAppItem[] }> = ({ apps, ...props }) => {
   const { t } = useI18n();
@@ -122,27 +231,7 @@ export const StoreHome: React.FC<StoreProps & { apps: CatalogAppItem[] }> = ({ a
       {featured.length > 0 && (
         <section className="space-y-2.5">
           <h2 className="text-sm font-semibold">{t('store.featured')}</h2>
-          <div data-testid="appstore-featured" className="monolith-scrollbar flex gap-3 overflow-x-auto pb-2">
-            {featured.map((app) => (
-              <button
-                key={app.id}
-                type="button"
-                onClick={() => props.onSelect(app)}
-                className="w-64 shrink-0 overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 text-left"
-              >
-                <div className="h-32 bg-neutral-100 dark:bg-neutral-900">
-                  <Picture url={app.thumbnail || app.screenshots[0]} className="h-full w-full object-cover" />
-                </div>
-                <div className="flex items-center gap-2.5 p-3">
-                  <Icon url={app.iconUrl} size="h-9 w-9" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold">{app.name}</span>
-                    <span className="block truncate text-[11px] text-neutral-500">{app.tagline}</span>
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
+          <Featured apps={featured} onSelect={props.onSelect} />
         </section>
       )}
       {recommended.length > 0 && (
@@ -210,6 +299,8 @@ export const StoreDetail: React.FC<
   StoreProps & { app: CatalogAppItem; onCustomize: () => void; customForm: React.ReactNode }
 > = ({ app, onCustomize, customForm, ...props }) => {
   const { t } = useI18n();
+  const [zoomed, setZoomed] = useState<number | null>(null);
+  const closeZoom = useCallback(() => setZoomed(null), []);
   const facts = [
     [t('store.category'), app.category],
     [t('store.developer'), app.developer],
@@ -235,7 +326,7 @@ export const StoreDetail: React.FC<
                 type="button"
                 data-testid="appstore-customize"
                 onClick={onCustomize}
-                className="rounded-full border border-neutral-300 dark:border-neutral-700 px-4 py-1.5 text-xs font-medium"
+                className="monolith-btn rounded-full border border-neutral-300 dark:border-neutral-700 px-4 py-1.5 text-xs font-medium"
               >
                 {t('store.customInstall')}
               </button>
@@ -259,12 +350,23 @@ export const StoreDetail: React.FC<
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">{t('store.screenshots')}</h3>
           <div className="monolith-scrollbar flex gap-3 overflow-x-auto pb-2">
-            {app.screenshots.map((url) => (
-              <Picture key={url} url={url} className="h-48 w-auto shrink-0 rounded-xl" />
+            {app.screenshots.map((url, i) => (
+              <button
+                key={url}
+                type="button"
+                data-testid="screenshot-thumb"
+                aria-label={`${t('store.screenshots')} ${i + 1}`}
+                onClick={() => setZoomed(i)}
+                className="shrink-0 cursor-zoom-in"
+              >
+                <Picture url={url} className="h-48 w-auto rounded-xl" />
+              </button>
             ))}
           </div>
         </section>
       )}
+
+      {zoomed !== null && <Lightbox urls={app.screenshots} start={zoomed} onClose={closeZoom} />}
 
       {app.tips && (
         <section className="space-y-2 rounded-2xl border border-neutral-300 dark:border-neutral-700 p-4">

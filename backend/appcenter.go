@@ -320,7 +320,7 @@ func describe(list any) map[string]string {
 func parseCatalog(data []byte, source catalogSource) ([]catalogApp, error) {
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, fail(400, "Invalid CasaOS catalog ZIP.")
+		return nil, fail(400, "Invalid app catalog ZIP.")
 	}
 	apps, seen := []catalogApp{}, map[string]bool{}
 	featured, recommended := appList(archive, "featured-apps.json"), appList(archive, "recommend-list.json")
@@ -357,13 +357,13 @@ func parseCatalog(data []byte, source catalogSource) ([]catalogApp, error) {
 			continue
 		}
 		image := scalar(service["image"])
-		tagline := localized(root["tagline"])
+		tagline := unbrand(localized(root["tagline"]))
 		app := catalogApp{ID: source.ID + ":" + slug, SourceID: source.ID, SourceName: source.Name, Slug: slug,
 			Name:        first(localized(root["title"]), localized(doc["name"]), folder),
 			Tagline:     tagline,
-			Description: first(localized(root["description"]), tagline, "Docker container application ("+first(image, slug)+")"),
+			Description: first(unbrand(localized(root["description"])), tagline, "Docker container application ("+first(image, slug)+")"),
 			Category:    first(localized(root["category"]), "Utilities"),
-			Developer:   first(localized(root["developer"]), localized(root["author"]), "CasaOS Community"),
+			Developer:   first(unbrand(localized(root["developer"])), unbrand(localized(root["author"])), "Community"),
 			Version:     "latest", WebPath: "/", Scheme: "http",
 			DefaultPorts: []portSpec{}, DefaultVolumes: []volumeSpec{}, DefaultEnvs: []envSpec{},
 			RawCompose: string(raw)}
@@ -386,7 +386,7 @@ func parseCatalog(data []byte, source catalogSource) ([]catalogApp, error) {
 			return out
 		}
 		app.Thumbnail, app.Website, app.Repository, app.Docs = link("thumbnail"), link("website"), link("repo"), link("docs")
-		app.Tips = expand(localized(asMap(root["tips"])["before_install"]), slug)
+		app.Tips = unbrand(expand(localized(asMap(root["tips"])["before_install"]), slug))
 		for _, name := range []string{slug, scalar(doc["name"])} {
 			app.Featured = max(app.Featured, featured[appKey(name)])
 			app.Recommended = max(app.Recommended, recommended[appKey(name)])
@@ -699,12 +699,35 @@ func (s *server) openAppPorts() {
 
 // --- katalog ---
 
+var otherBrands = regexp.MustCompile(`(?i)\b(casaos|zimaos|zimacube|zimaboard|zimablade|icewhaletech|icewhale)\b`)
+
+// unbrand menyesuaikan teks toko yang ditulis untuk sistem lain. Lisensi dan
+// atribusi katalog ditampilkan terpisah di Settings → About.
+func unbrand(text string) string {
+	return otherBrands.ReplaceAllString(text, "MonolithOS")
+}
+
+// publicSources menyembunyikan alamat katalog bawaan dari antarmuka.
+func (s *server) publicSources() []catalogSource {
+	out := s.catalogSources()
+	for i := range out {
+		if out[i].ID == defaultCatalogID {
+			out[i].SourceURL = ""
+		}
+	}
+	return out
+}
+
 func (s *server) catalogSources() []catalogSource {
 	out := []catalogSource{}
 	s.store.view(func(db *database) {
 		for _, c := range db.Catalogs {
 			if c.ID != retiredCatalogID {
-				out = append(out, *c)
+				entry := *c
+				if entry.ID == defaultCatalogID {
+					entry.Name = defaultCatalogName // nama lama tersimpan di database
+				}
+				out = append(out, entry)
 			}
 		}
 	})
@@ -1063,12 +1086,12 @@ func (s *server) appRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/apps/catalog", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		apps, problem := s.catalogApps()
-		writeJSON(w, 200, obj{"sources": s.catalogSources(), "apps": apps, "syncError": problem})
+		writeJSON(w, 200, obj{"sources": s.publicSources(), "apps": apps, "syncError": problem})
 		return nil
 	}))
 
 	mux.HandleFunc("GET /api/apps/catalogs", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		writeJSON(w, 200, obj{"sources": s.catalogSources()})
+		writeJSON(w, 200, obj{"sources": s.publicSources()})
 		return nil
 	}))
 

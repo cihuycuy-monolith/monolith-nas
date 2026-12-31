@@ -75,21 +75,63 @@ await page.getByRole('button', { name: /copy to/i }).first().click();
 await page.getByTestId('folder-picker').waitFor();
 await shot('9-pilih-folder');
 
+// File Manager: menu titik tiga, klik kanan, urutan kolom, dan dialog berbagi.
+await open();
+await page.getByTestId('dock-app-finder').click();
+await page.getByTestId('finder-more-btn').click();
+await page.getByTestId('popup-menu').waitFor();
+await shot('9a-menu-titik-tiga');
+await page.getByTestId('menu-view-grid').click();
+await shot('9b-grid');
+await page.getByTestId('finder-more-btn').click();
+await page.getByTestId('menu-view-list').click();
+await page.getByTestId('sort-size').click();
+await page.getByTestId('sort-size').click();
+await page.waitForTimeout(3000); // ukuran folder dihitung di belakang layar
+await shot('9c-urut-ukuran');
+await page.locator('[data-finder-item="Documents"]').click({ button: 'right' });
+await page.getByTestId('menu-share').waitFor();
+await shot('9d-klik-kanan');
+await page.getByTestId('menu-share').click();
+await page.getByTestId('share-dialog').waitFor();
+await shot('9e-berbagi');
+await open();
+await page.getByTestId('dock-app-finder').click();
+await page.locator('[data-finder-item="Gallery"] td button').first().click();
+await page.locator('[data-finder-item="Gallery/foto.png"]').click({ button: 'right' });
+await page.getByTestId('menu-wallpaper').click();
+await page.getByRole('status').waitFor();
+await shot('9f-wallpaper');
+
 // App Center: beranda toko, halaman detail, dan instal kustom.
 await open();
 await page.getByTestId('dock-app-app_center').click();
 await page.getByTestId('appcenter-catalog-grid').waitFor();
 await page.waitForTimeout(3000); // ikon dan gambar dari internet
 await shot('10-toko');
+await page.getByTestId('featured-next').click();
+await shot('10a-unggulan-berikut');
 await page.getByTestId('catalog-card-syncthing').locator('button').first().click();
 await page.getByTestId('appstore-detail').waitFor();
 await page.waitForTimeout(3000);
 await shot('11-detail');
+await page.getByTestId('screenshot-thumb').first().click();
+await page.getByTestId('screenshot-viewer').waitFor();
+await shot('11a-screenshot-besar');
+await page.keyboard.press('Escape');
 await page.getByTestId('appstore-customize').click();
 await page.getByTestId('appstore-custom-form').waitFor();
 await shot('12-instal-kustom');
 await page.getByTestId('appstore-back').click();
 await page.getByTestId('appcenter-catalog-grid').waitFor();
+
+// Tema gelap, untuk memeriksa tombol dan warna pilihan.
+await page.evaluate(() => document.documentElement.classList.add('dark'));
+await shot('13-gelap-toko');
+await page.getByTestId('control-panel-trigger').click();
+await page.getByTestId('panel-user-toggle').click();
+await page.evaluate(() => document.documentElement.classList.add('dark'));
+await shot('14-gelap-panel');
 
 // Keluar lalu masuk lagi lewat formulir sungguhan.
 await page.context().clearCookies();

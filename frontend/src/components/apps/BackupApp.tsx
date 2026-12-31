@@ -372,7 +372,7 @@ export const BackupApp: React.FC = () => {
                 type="button"
                 onClick={() => void loadTasks()}
                 aria-label={t('activity.refresh')}
-                className="inline-flex items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-800 p-2 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors"
+                className="monolith-btn inline-flex items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-800 p-2 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -380,7 +380,7 @@ export const BackupApp: React.FC = () => {
                 type="button"
                 data-testid="backup-new-task-btn"
                 onClick={() => void openCreateWizard()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 transition-opacity"
+                className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium hover:opacity-90 transition-opacity"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t('backup.newTask')}</span>
@@ -393,7 +393,7 @@ export const BackupApp: React.FC = () => {
                 setWizardOpen(false);
                 setErrorMsg('');
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+              className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{t('backup.backToTasks')}</span>
@@ -449,7 +449,7 @@ export const BackupApp: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void openCreateWizard()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90"
+                  className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{t('backup.newTask')}</span>
@@ -502,7 +502,7 @@ export const BackupApp: React.FC = () => {
                               onClick={() => void handleToggleEnabled(task)}
                               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
                                 task.enabled
-                                  ? 'border-neutral-900 bg-neutral-900 dark:border-white dark:bg-white'
+                                  ? 'monolith-accent'
                                   : 'border-neutral-300 bg-neutral-200 dark:border-neutral-700 dark:bg-neutral-800'
                               }`}
                             >
@@ -521,7 +521,7 @@ export const BackupApp: React.FC = () => {
                             data-testid="backup-run-now-btn"
                             disabled={isRunning || busyTaskId === task.id}
                             onClick={() => void handleRunNow(task)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+                            className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-40"
                           >
                             <Play className="w-3 h-3" />
                             <span>{isRunning ? t('backup.runningBtn') : t('backup.runNow')}</span>
@@ -533,7 +533,7 @@ export const BackupApp: React.FC = () => {
                             disabled={isRunning}
                             onClick={() => void openEditWizard(task)}
                             aria-label={t('backup.edit')}
-                            className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
+                            className="monolith-btn inline-flex items-center gap-1 rounded-xl border border-neutral-200 dark:border-neutral-800 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
                           >
                             <Pencil className="w-3 h-3" />
                             <span>{t('backup.edit')}</span>
@@ -546,7 +546,7 @@ export const BackupApp: React.FC = () => {
                                 data-testid="backup-confirm-delete-btn"
                                 disabled={isRunning || busyTaskId === task.id}
                                 onClick={() => void handleDeleteTask(task.id)}
-                                className="rounded-xl bg-neutral-900 dark:bg-white px-2.5 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                                className="monolith-accent rounded-xl px-2.5 py-1.5 text-xs font-medium"
                               >
                                 {t('finder.delete')}
                               </button>
@@ -565,7 +565,7 @@ export const BackupApp: React.FC = () => {
                               disabled={isRunning}
                               onClick={() => setConfirmDeleteId(task.id)}
                               aria-label={t('finder.delete')}
-                              className="inline-flex items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-800 p-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
+                              className="monolith-btn inline-flex items-center justify-center rounded-xl border border-neutral-200 dark:border-neutral-800 p-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-900 disabled:opacity-40"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -589,7 +589,7 @@ export const BackupApp: React.FC = () => {
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                             <div
-                              className="h-full rounded-full bg-neutral-900 dark:bg-white transition-[width] duration-300"
+                              className="monolith-accent h-full rounded-full transition-[width] duration-300"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -633,7 +633,7 @@ export const BackupApp: React.FC = () => {
                     disabled={item.step === 3 && (!selectedSourcePath || !selectedDestPath || hasDestConflict)}
                     className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
                       active
-                        ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950 font-semibold'
+                        ? 'monolith-accent font-semibold'
                         : done
                           ? 'border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100'
                           : 'border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400'
@@ -663,7 +663,7 @@ export const BackupApp: React.FC = () => {
                           setNewFolderOpen((prev) => !prev);
                           setNewFolderName('');
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                        className="monolith-btn inline-flex items-center gap-1 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                       >
                         <FolderPlus className="w-3.5 h-3.5" />
                         <span>{t('finder.newFolder')}</span>
@@ -683,7 +683,7 @@ export const BackupApp: React.FC = () => {
                           onClick={() => void handleOpenFolderInPicker(root.path)}
                           className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs transition-colors ${
                             activeRoot
-                              ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950 font-medium'
+                              ? 'monolith-accent font-medium'
                               : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-700 dark:text-neutral-300 hover:border-neutral-400'
                           }`}
                         >
@@ -706,7 +706,7 @@ export const BackupApp: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleOpenFolderInPicker(browseData.parentPath!)}
-                          className="rounded-lg border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-900 mr-1"
+                          className="monolith-btn rounded-lg border border-neutral-200 dark:border-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-900 mr-1"
                         >
                           <ArrowLeft className="w-3 h-3" />
                         </button>
@@ -737,12 +737,12 @@ export const BackupApp: React.FC = () => {
                         value={newFolderName}
                         onChange={(e) => setNewFolderName(e.target.value)}
                         placeholder={t('backup.newFolderPlaceholder')}
-                        className="flex-1 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                        className="flex-1 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
                       />
                       <button
                         type="submit"
                         disabled={creatingFolder || !newFolderName.trim()}
-                        className="rounded-xl bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-neutral-950 disabled:opacity-40"
+                        className="monolith-accent rounded-xl px-3 py-1.5 text-xs font-medium disabled:opacity-40"
                       >
                         {t('backup.createFolder')}
                       </button>
@@ -815,7 +815,7 @@ export const BackupApp: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void handleGoToStep(1)}
-                        className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                        className="monolith-btn rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
                       >
                         {t('backup.prev')}
                       </button>
@@ -832,7 +832,7 @@ export const BackupApp: React.FC = () => {
                           : !selectedDestPath || hasDestConflict
                       }
                       onClick={() => void handleGoToStep(wizardStep === 1 ? 2 : 3)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+                      className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
                     >
                       <span>{t('backup.next')}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -859,7 +859,7 @@ export const BackupApp: React.FC = () => {
                     value={taskName}
                     onChange={(e) => setTaskName(e.target.value)}
                     placeholder={t('backup.taskNamePlaceholder')}
-                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+                    className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
                   />
                 </div>
 
@@ -880,7 +880,7 @@ export const BackupApp: React.FC = () => {
                           onClick={() => setSchedule(opt.id)}
                           className={`rounded-xl border p-3 text-left transition-colors ${
                             active
-                              ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                              ? 'monolith-accent'
                               : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-400'
                           }`}
                         >
@@ -917,7 +917,7 @@ export const BackupApp: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleGoToStep(2)}
-                    className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                    className="monolith-btn rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
                   >
                     {t('backup.prev')}
                   </button>
@@ -925,7 +925,7 @@ export const BackupApp: React.FC = () => {
                     type="submit"
                     data-testid="backup-save-btn"
                     disabled={savingTask || !taskName.trim() || hasDestConflict}
-                    className="rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950 hover:opacity-90 disabled:opacity-40"
+                    className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
                   >
                     {savingTask ? t('settings.saving') : t('backup.saveTask')}
                   </button>

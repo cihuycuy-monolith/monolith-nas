@@ -126,7 +126,7 @@ export const UploadActivityPopover: React.FC<UploadActivityPopoverProps> = ({
                         type="button"
                         onClick={() => onCancelJob(job.id)}
                         aria-label={`${t('panel.cancel')} ${job.title}`}
-                        className="rounded px-1.5 py-0.5 text-[10px] border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                        className="monolith-btn rounded px-1.5 py-0.5 text-[10px] border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                       >
                         {t('panel.cancel')}
                       </button>
@@ -137,7 +137,7 @@ export const UploadActivityPopover: React.FC<UploadActivityPopoverProps> = ({
                 {/* Progress Bar */}
                 <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                   <motion.div
-                    className={`h-full bg-neutral-900 dark:bg-white ${job.status === 'uploading' ? 'animate-pulse' : ''}`}
+                    className={`monolith-accent h-full ${job.status === 'uploading' ? 'animate-pulse' : ''}`}
                     initial={false}
                     animate={{ width: `${percent}%` }}
                     transition={{ duration: 0.2, ease: 'easeOut' }}

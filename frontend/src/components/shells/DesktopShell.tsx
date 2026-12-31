@@ -288,7 +288,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
   const renderMenuDropdown = () => {
     if (!openMenu) return null;
     const itemCls =
-      'w-full text-left px-3 py-1.5 text-xs rounded-md hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950 transition-colors flex items-center justify-between gap-4';
+      'w-full text-left px-3 py-1.5 text-xs rounded-md transition-colors flex items-center justify-between gap-4';
 
     return (
       <div
@@ -407,7 +407,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
             }}
             className="flex items-center gap-1.5 rounded px-2 py-1 font-semibold tracking-tight hover:bg-black/5 dark:hover:bg-white/10 whitespace-nowrap shrink-0"
           >
-            <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-neutral-900 dark:bg-white" aria-hidden="true" />
+            <span className="monolith-accent inline-block h-2.5 w-2.5 rounded-[2px]" aria-hidden="true" />
             <span>{systemName}</span>
           </button>
 
@@ -433,12 +433,12 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
           >
             <PanelRight className={`w-4 h-4 ${isUploading ? 'animate-pulse text-neutral-950 dark:text-white' : ''}`} />
             {!isUploading && hasRecentFailures && (
-              <span aria-hidden="true" className="ml-1 h-1.5 w-1.5 rounded-full bg-neutral-900 dark:bg-white" />
+              <span aria-hidden="true" className="monolith-accent ml-1 h-1.5 w-1.5 rounded-full" />
             )}
             {isUploading && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-0 h-[2px] bg-neutral-900 dark:bg-white transition-all duration-200"
+                className="monolith-accent absolute bottom-0 left-0 h-[2px] transition-all duration-200"
                 style={{ width: `${uploadPercent}%` }}
               />
             )}
@@ -540,7 +540,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                     type="button"
                     aria-label={`Close ${localizedTitle}`}
                     onClick={() => onCloseWindow(win.id)}
-                    className="group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-neutral-400/70 dark:bg-neutral-600 hover:bg-neutral-900 dark:hover:bg-white text-white dark:text-neutral-950 transition-colors"
+                    className="monolith-menu-item group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-neutral-400/70 dark:bg-neutral-600 text-white dark:text-neutral-950 transition-colors"
                   >
                     <X className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100" />
                   </button>
@@ -633,7 +633,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               onOpenApp('finder');
               setContextMenu(null);
             }}
-            className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+            className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
           >
             {t('shell.openFileManager')}
           </button>
@@ -643,7 +643,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               setLaunchpadOpen(true);
               setContextMenu(null);
             }}
-            className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+            className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
           >
             {t('shell.appLauncher')}
           </button>
@@ -654,7 +654,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 onOpenApp('settings', { settingsSection: 'appearance', requestNonce: Date.now() });
                 setContextMenu(null);
               }}
-              className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+              className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
             >
               {t('shell.changeWallpaper')}
             </button>
@@ -676,7 +676,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               onOpenApp(dockItemContextMenu.appId);
               setDockItemContextMenu(null);
             }}
-            className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+            className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
           >
             {t('dock.open')}
           </button>
@@ -687,7 +687,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 onOpenApp(dockItemContextMenu.appId, undefined, { forceNewWindow: true });
                 setDockItemContextMenu(null);
               }}
-              className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+              className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
             >
               {t('dock.newWindow')}
             </button>
@@ -700,7 +700,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 onAddToDock(dockItemContextMenu.appId);
                 setDockItemContextMenu(null);
               }}
-              className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+              className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
             >
               {t('dock.addToDock')}
             </button>
@@ -713,7 +713,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 onRemoveFromDock(dockItemContextMenu.appId);
                 setDockItemContextMenu(null);
               }}
-              className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-950"
+              className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg"
             >
               {t('dock.removeFromDock')}
             </button>
@@ -750,7 +750,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
           launchpadOpen ? 'z-[1050]' : 'z-[100]'
         } flex items-center gap-1.5 rounded-2xl border ${
           dockDropHighlight
-            ? 'border-neutral-900 dark:border-white ring-2 ring-neutral-900/50 dark:ring-white/50'
+            ? 'border-accent dark:border-accent ring-2 ring-accent/50 dark:ring-accent/50'
             : 'border-black/10 dark:border-white/15'
         } bg-white/70 dark:bg-neutral-900/75 monolith-glass p-1.5 shadow-2xl transition-all duration-200 select-none ${dockContainerPosition}`}
       >
@@ -778,7 +778,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               style={{ transform: `scale(${launchpadScale})` }}
               aria-label={t('shell.appLauncher')}
               title={t('shell.appLauncher')}
-              className="group relative flex flex-col items-center p-1 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white rounded-xl"
+              className="group relative flex flex-col items-center p-1 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:focus-visible:ring-accent rounded-xl"
             >
               <img src="/icons/app_launcher.png" alt="" draggable={false} className="w-10 h-10 scale-110 object-contain" />
               <span className="mt-1 h-1 w-1 opacity-0" aria-hidden="true" />
@@ -850,7 +850,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                           key={win.id}
                           className={`group/item flex items-center gap-1 rounded-lg transition-colors ${
                             isCurrent
-                              ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                              ? 'monolith-accent'
                               : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
                           }`}
                         >
@@ -927,7 +927,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                   });
                 }}
                 style={{ transform: `scale(${scale})` }}
-                className="group relative flex flex-col items-center p-1 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white rounded-xl"
+                className="group relative flex flex-col items-center p-1 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:focus-visible:ring-accent rounded-xl"
               >
                 <MonolithAppTile
                   app={app}
@@ -937,7 +937,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 />
                 <span
                   className={`mt-1 h-1 w-1 rounded-full transition-opacity ${
-                    isOpen ? 'bg-neutral-900 dark:bg-white opacity-100' : 'opacity-0'
+                    isOpen ? 'monolith-accent opacity-100' : 'opacity-0'
                   }`}
                   aria-hidden="true"
                 />

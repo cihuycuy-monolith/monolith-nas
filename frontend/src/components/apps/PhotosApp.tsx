@@ -295,7 +295,7 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
             }}
             placeholder={t('photos.searchPlaceholder')}
             aria-label={t('photos.searchPlaceholder')}
-            className="w-full rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white"
+            className="w-full rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-accent dark:focus:ring-accent"
           />
         </div>
 
@@ -341,7 +341,7 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
                         type="button"
                         aria-label={photo.name}
                         onClick={() => setActiveIdx(globalIndex)}
-                        className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white"
+                        className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:focus-visible:ring-accent"
                       >
                         <img
                           src={url}

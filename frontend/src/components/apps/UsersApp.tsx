@@ -365,7 +365,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
             <button
               type="button"
               onClick={() => opts.onParentPathChange('')}
-              className="rounded-md border border-neutral-300 dark:border-neutral-700 px-2 py-0.5 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="monolith-btn rounded-md border border-neutral-300 dark:border-neutral-700 px-2 py-0.5 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               {t('users.rootFolder')}
             </button>
@@ -373,7 +373,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
               <button
                 type="button"
                 onClick={() => opts.onParentPathChange(getParentPath(opts.parentPath))}
-                className="inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 px-2 py-0.5 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="monolith-btn inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 px-2 py-0.5 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800"
               >
                 <FolderUp className="w-3 h-3" />
                 <span>{t('users.upFolder')}</span>
@@ -404,7 +404,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
                 type="button"
                 data-testid={`${opts.prefix}-folder-pick-${folder.name}`}
                 onClick={() => opts.onParentPathChange(folder.relPath)}
-                className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="monolith-btn inline-flex items-center gap-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800"
               >
                 <Folder className="w-3 h-3 text-neutral-500 shrink-0" />
                 <span className="truncate max-w-[140px]">{folder.name}</span>
@@ -431,7 +431,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
               data-testid="back-to-account-profile"
               onClick={onBack}
               aria-label={t('users.back')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
+              className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-900"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{t('users.back')}</span>
@@ -449,7 +449,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
             void loadStorageTargets();
             setCreateOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-neutral-950"
+          className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium"
         >
           <Plus className="w-3.5 h-3.5" />
           {t('users.newUser')}
@@ -505,7 +505,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
                   type="button"
                   data-testid={`edit-user-${u.username}`}
                   onClick={() => openEdit(u)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   {t('users.edit')}
@@ -515,7 +515,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
                     type="button"
                     aria-label={`${t('users.deleteAccount')} ${u.username}`}
                     onClick={() => setConfirmDelete(u)}
-                    className="p-2 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    className="monolith-btn p-2 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -570,7 +570,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
                   <button
                     type="button"
                     onClick={() => createAvatarInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <span>{cAvatarFile ? t('settings.changePhoto') : t('users.choosePhoto')}</span>
@@ -669,7 +669,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
               <button
                 type="submit"
                 data-testid="create-user-submit"
-                className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium"
               >
                 {t('users.createUser')}
               </button>
@@ -724,7 +724,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
                     type="button"
                     disabled={avatarBusy}
                     onClick={() => editAvatarInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"
+                    className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <span>{avatarBusy ? t('users.saving') : editTarget.avatarUrl ? t('settings.changePhoto') : t('settings.uploadPhoto')}</span>
@@ -823,7 +823,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
               <button
                 type="submit"
                 data-testid="edit-user-submit"
-                className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium"
               >
                 {t('users.saveChanges')}
               </button>
@@ -855,7 +855,7 @@ export const UserAdministrationPanel: React.FC<UserAdministrationPanelProps> = (
                 <button
                   type="button"
                   onClick={() => handleDelete(confirmDelete)}
-                  className="rounded-lg bg-neutral-900 dark:bg-white px-4 py-1.5 text-xs font-medium text-white dark:text-neutral-950"
+                  className="monolith-accent rounded-lg px-4 py-1.5 text-xs font-medium"
                 >
                   {t('users.deleteAccount')}
                 </button>

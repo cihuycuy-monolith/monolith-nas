@@ -94,7 +94,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
                   sizeBytes: file.sizeBytes,
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               <Download className="w-3.5 h-3.5" />
               {t('preview.download')}
@@ -174,7 +174,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
                     sizeBytes: file.sizeBytes,
                   })
                 }
-                className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-neutral-950"
+                className="monolith-accent inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium"
               >
                 <Download className="w-3.5 h-3.5" />
                 {t('preview.downloadFile', { name: file.name })}
