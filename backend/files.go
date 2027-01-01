@@ -378,7 +378,7 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			// Dengan path, pencarian terbatas pada folder itu beserta isinya.
 			inFolder := q.Has("path")
 			parent := cleanRel(q.Get("path"))
-			root, err := s.resolve(base, parent)
+			root, err := s.resolve(base, q.Get("path"))
 			if err != nil {
 				return err
 			}
