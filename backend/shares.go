@@ -76,7 +76,7 @@ func smbConfig(shares []share) string {
 	fmt.Fprintf(&b, "\tmap to guest = %s\n", guests)
 	yes := map[bool]string{true: "yes", false: "no"}
 	for _, sh := range shares {
-		fmt.Fprintf(&b, "\n[%s]\n\tpath = %s\n\tread only = %s\n\tguest ok = %s\n\tforce user = root\n\tcreate mask = 0644\n\tdirectory mask = 0755\n",
+		fmt.Fprintf(&b, "\n[%s]\n\tpath = %s\n\tread only = %s\n\tguest ok = %s\n\tforce user = root\n\tveto files = /.monolith-trash/\n\tcreate mask = 0644\n\tdirectory mask = 0755\n",
 			sh.Name, sh.Path, yes[sh.ReadOnly], yes[sh.Guest])
 		if !sh.Guest {
 			fmt.Fprintf(&b, "\tvalid users = %s\n", smbUser)

@@ -32,7 +32,7 @@ import (
 	"time"
 )
 
-var version = "1.3.2"
+var version = "1.3.3"
 
 type server struct {
 	data  string // akar data (/DATA)
@@ -52,6 +52,10 @@ type server struct {
 	rebooting  atomic.Bool
 	update     updater
 	sizes      *sizeCache
+	jobs       *jobRunner
+	smb        *smbMonitor
+	pending    sync.Map   // item sampah yang masih dipindahkan
+	diskLock   sync.Mutex // aksi disk dijalankan satu per satu
 	shares     shareService
 }
 
@@ -112,7 +116,7 @@ func newServer(data, web, networkDir string) (*server, error) {
 	if abs, err = filepath.EvalSymlinks(abs); err != nil {
 		return nil, err
 	}
-	s := &server{data: abs, state: filepath.Join(abs, ".monolith"), web: web, networkDir: networkDir, limits: newLimiter(), connected: mountPoint, sizes: newSizeCache()}
+	s := &server{data: abs, state: filepath.Join(abs, ".monolith"), web: web, networkDir: networkDir, limits: newLimiter(), connected: mountPoint, sizes: newSizeCache(), jobs: newJobRunner(), smb: newSMBMonitor()}
 	for _, dir := range []string{s.state, s.trashDir(), s.avatarDir(), s.wallpaperDir()} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
@@ -158,6 +162,8 @@ func (s *server) handler() http.Handler {
 	s.backupRoutes(mux)
 	s.diskRoutes(mux)
 	s.shareRoutes(mux)
+	s.jobRoutes(mux)
+	s.viewRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		if s.rebooting.Load() {
 			writeJSON(w, 503, obj{"status": "rebooting"})
@@ -347,6 +353,9 @@ func main() {
 	publishPorts(httpPort, httpsPort)
 	s.syncProxies()
 	go s.confirmBoot(ctx)
+	go s.smb.run(ctx, s.data)
+	go s.finishPurges()
+	go s.watchDisks(ctx)
 	<-ctx.Done()
 	listeners.close()
 	<-metricsDone // riwayat tersimpan sebelum keluar

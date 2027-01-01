@@ -1,0 +1,108 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func admin(t *testing.T) (*server, *client) {
+	s, newClient := start(t)
+	c := newClient()
+	c.call("POST", "/api/auth/setup", obj{"username": "admin", "password": "rahasia-123", "confirmPassword": "rahasia-123"}, 201)
+	return s, c
+}
+
+func TestTrashAndEmpty(t *testing.T) {
+	s, c := admin(t)
+	dir := filepath.Join(s.data, "Documents", "besar")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "isi.bin"), make([]byte, 1<<20), 0o644)
+
+	c.call("POST", "/api/files/delete", obj{"items": []string{"Documents/besar"}}, 200)
+	// Permintaan ulang tidak membuat entri ganda.
+	c.call("POST", "/api/files/delete", obj{"items": []string{"Documents/besar"}}, 200)
+	items := c.call("GET", "/api/files/trash", nil, 200)["items"].([]any)
+	if len(items) != 1 {
+		t.Fatal("sampah:", items)
+	}
+	c.call("POST", "/api/files/trash/empty", obj{}, 200)
+	if items = c.call("GET", "/api/files/trash", nil, 200)["items"].([]any); len(items) != 0 {
+		t.Fatal("sampah belum kosong:", items)
+	}
+	left, _ := filepath.Glob(filepath.Join(s.trashDir(), "purging-*"))
+	if len(left) != 0 {
+		t.Fatal("sisa buangan:", left)
+	}
+	if len(c.call("GET", "/api/jobs", nil, 200)["jobs"].([]any)) == 0 {
+		t.Fatal("job tidak tercatat")
+	}
+}
+
+func TestJobConflicts(t *testing.T) {
+	runner := newJobRunner()
+	release := make(chan struct{})
+	wait := func() error { <-release; return nil }
+	if err := runner.start(&job{UserID: "a", Kind: "move", claimed: []string{"/d/film"}, exclusive: true}, wait); err != nil {
+		t.Fatal(err)
+	}
+	if runner.start(&job{UserID: "a", Kind: "delete", claimed: []string{"/d/film/1.mp4"}, exclusive: true}, wait) == nil {
+		t.Fatal("isi folder yang sedang dipindah tidak boleh dihapus")
+	}
+	if runner.start(&job{UserID: "a", Kind: "copy", claimed: []string{"/d"}}, wait) == nil {
+		t.Fatal("folder induk tidak boleh disalin saat isinya dipindah")
+	}
+	if err := runner.start(&job{UserID: "a", Kind: "empty"}, wait); err != nil {
+		t.Fatal(err)
+	}
+	if runner.start(&job{UserID: "a", Kind: "empty"}, wait) == nil {
+		t.Fatal("empty trash tidak boleh berjalan dua kali")
+	}
+	close(release)
+}
+
+func TestFolderSearchAndViews(t *testing.T) {
+	s, c := admin(t)
+	os.MkdirAll(filepath.Join(s.data, "Documents", "a", "b"), 0o755)
+	os.WriteFile(filepath.Join(s.data, "Documents", "a", "b", "laporan.txt"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(s.data, "Media", "laporan.mp3"), []byte("x"), 0o644)
+	found := names(c.call("GET", "/api/files/search?path=Documents&q=lapor", nil, 200))
+	if found != "laporan.txt" {
+		t.Fatal("pencarian dalam folder:", found)
+	}
+	c.call("GET", "/api/files/search?path=../..&q=a", nil, 403)
+	all := names(c.call("GET", "/api/files/search?path=&q=state", nil, 200))
+	if strings.Contains(all, "state.json") {
+		t.Fatal("folder sistem ikut dicari:", all)
+	}
+	c.call("PUT", "/api/files/views", obj{"key": "personal:Documents", "view": "list"}, 200)
+	c.call("PUT", "/api/files/views", obj{"key": "x", "view": "aneh"}, 400)
+	if c.call("GET", "/api/files/views", nil, 200)["views"].(obj)["personal:Documents"] != "list" {
+		t.Fatal("tampilan tidak diingat")
+	}
+}
+
+func TestDiskFoldersNotLocked(t *testing.T) {
+	u := user{Role: roleAdmin}
+	if !lockedIn(u, "personal", "Documents") || lockedIn(u, "disk", "Documents") || !lockedIn(u, "disk", "") {
+		t.Fatal("kunci folder bawaan keliru")
+	}
+}
+
+func TestSMBActivity(t *testing.T) {
+	m := newSMBMonitor()
+	at := time.Now()
+	file := openFile{path: "/DATA/Media/film.mkv", size: 100 << 20, allocated: 10 << 20, writable: true, modified: at}
+	m.record(7, processIO{}, []openFile{file}, at)
+	m.record(7, processIO{disk: 10 << 20, wrote: 10 << 20}, []openFile{file}, at.Add(smbInterval))
+	list := m.list()
+	if len(list) != 1 || list[0].Direction != "receive" || list[0].File != "film.mkv" || list[0].TotalBytes != 100<<20 || list[0].DoneBytes != 10<<20 {
+		t.Fatalf("aktivitas: %+v", list)
+	}
+	m.settle(map[int]bool{}, at.Add(time.Minute))
+	if list = m.list(); len(list) != 1 || list[0].Status != "done" {
+		t.Fatalf("selesai: %+v", list)
+	}
+}

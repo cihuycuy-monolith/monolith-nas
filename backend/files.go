@@ -33,6 +33,8 @@ type fileEntry struct {
 	OwnerName   string `json:"ownerDisplayName,omitempty"`
 	Extension   string `json:"extension"`
 	ParentPath  string `json:"parentRelPath,omitempty"`
+	DiskID      string `json:"diskId,omitempty"`
+	DiskLabel   string `json:"diskLabel,omitempty"`
 	Virtual     string `json:"virtualPath,omitempty"`
 }
 
@@ -118,6 +120,8 @@ func naturalCompare(a, b string) int {
 
 var errStop = errors.New("cukup")
 
+const mediaLimit = 5000
+
 // walk mengunjungi isi root tanpa mengikuti symlink, melewati nama tersembunyi.
 func (s *server) walk(root string, limit int, visit func(info fs.FileInfo, rel string)) {
 	seen := 0
@@ -127,7 +131,7 @@ func (s *server) walk(root string, limit int, visit func(info fs.FileInfo, rel s
 		}
 		rel, _ := filepath.Rel(root, full)
 		rel = filepath.ToSlash(rel)
-		skip := strings.HasPrefix(d.Name(), ".") || (root == s.data && slices.Contains(reservedFolders, rel))
+		skip := strings.HasPrefix(d.Name(), ".") || d.Name() == "$RECYCLE.BIN" || d.Name() == "System Volume Information" || (root == s.data && slices.Contains(reservedFolders, rel))
 		if skip || d.Type()&fs.ModeSymlink != 0 {
 			if d.IsDir() {
 				return filepath.SkipDir
@@ -266,7 +270,7 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 				continue
 			}
 			e := entry(info, rel)
-			e.Permanent = e.IsDir && permanent(req.user, rel)
+			e.Permanent = e.IsDir && lockedIn(req.user, q.Get("scope"), rel)
 			if e.IsDir {
 				size, known := s.sizes.get(filepath.Join(dir, d.Name()), 0)
 				e.Size, e.SizePending = size, !known
@@ -320,20 +324,23 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			return err
 		}
 		items := []fileEntry{}
-		scan := func(root, ownerID, ownerName string, skipUsers bool) {
-			s.walk(root, 20000, func(info fs.FileInfo, rel string) {
+		scan := func(root, ownerID, ownerName string, skipUsers bool, disk obj) {
+			s.walk(root, 100000, func(info fs.FileInfo, rel string) {
 				cat := category(rel, info.IsDir())
-				if info.IsDir() || (cat != "image" && cat != "video" && cat != "audio") || len(items) >= 2500 ||
+				if info.IsDir() || (cat != "image" && cat != "video" && cat != "audio") || len(items) >= mediaLimit ||
 					(wanted != "" && wanted != "all" && cat != wanted) || (skipUsers && (strings.HasPrefix(rel, "Users/") || strings.HasPrefix(rel, "AppData/"))) {
 					return
 				}
 				e := entry(info, rel)
 				e.OwnerID, e.OwnerName = ownerID, ownerName
+				if disk != nil {
+					e.Scope, e.DiskID, e.DiskLabel = "disk", disk["id"].(string), disk["label"].(string)
+				}
 				items = append(items, e)
 			})
 		}
 		isAdmin := req.user.Role == roleAdmin
-		scan(base, "", "", isAdmin)
+		scan(base, "", "", isAdmin, nil)
 		if isAdmin {
 			var others []user
 			s.store.view(func(db *database) {
@@ -345,12 +352,17 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			})
 			for _, u := range others {
 				if home, err := s.scopeBase(u, "personal"); err == nil {
-					scan(home, u.ID, u.DisplayName, false)
+					scan(home, u.ID, u.DisplayName, false, nil)
 				}
 			}
 		}
+		if isAdmin {
+			for _, d := range mountedDisks() {
+				scan(d["mountPoint"].(string), "", "", false, d)
+			}
+		}
 		slices.SortStableFunc(items, func(a, b fileEntry) int { return strings.Compare(b.Modified, a.Modified) })
-		writeJSON(w, 200, obj{"items": items[:min(len(items), 800)]})
+		writeJSON(w, 200, obj{"items": items[:min(len(items), mediaLimit)]})
 		return nil
 	}))
 
@@ -358,14 +370,34 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 		query := strings.TrimSpace(r.URL.Query().Get("q"))
 		items := []fileEntry{}
 		if query != "" {
-			base, err := s.scopeBase(req.user, "personal")
+			q := r.URL.Query()
+			base, err := s.scopeBase(req.user, q.Get("scope"), q.Get("diskId"))
+			if err != nil {
+				return err
+			}
+			// Dengan path, pencarian terbatas pada folder itu beserta isinya.
+			inFolder := q.Has("path")
+			parent := cleanRel(q.Get("path"))
+			root, err := s.resolve(base, parent)
 			if err != nil {
 				return err
 			}
 			needle := strings.ToLower(query)
-			s.walk(base, 20000, func(info fs.FileInfo, rel string) {
-				if len(items) < 500 && strings.Contains(strings.ToLower(rel), needle) {
+			s.walk(root, 100000, func(info fs.FileInfo, rel string) {
+				rel = path.Join(parent, rel)
+				if base == s.data && slices.Contains(reservedFolders, strings.Split(rel, "/")[0]) {
+					return
+				}
+				match := rel
+				if inFolder {
+					match = path.Base(rel)
+				}
+				if len(items) < 500 && strings.Contains(strings.ToLower(match), needle) {
 					e := entry(info, rel)
+					e.Permanent = e.IsDir && lockedIn(req.user, q.Get("scope"), rel)
+					if q.Get("scope") == "disk" {
+						e.Scope, e.DiskID = "disk", q.Get("diskId")
+					}
 					if parent := path.Dir(rel); parent != "." {
 						e.ParentPath = parent
 					}
@@ -395,7 +427,10 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			if limit <= 0 {
 				limit = 40
 			}
-			items = items[:min(len(items), min(limit, 60))]
+			if inFolder {
+				limit = 500
+			}
+			items = items[:min(len(items), limit, 500)]
 		}
 		writeJSON(w, 200, obj{"query": query, "items": items})
 		return nil
@@ -417,10 +452,18 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 		}
 		e := entry(info, cleanRel(q.Get("path")))
 		if e.IsDir {
-			e.Size, e.Permanent = dirSize(full), permanent(req.user, e.RelPath)
+			e.Size, e.Permanent = dirSize(full), lockedIn(req.user, q.Get("scope"), e.RelPath)
 		}
 		writeJSON(w, 200, e)
 		return nil
+	}))
+
+	mux.HandleFunc("GET /api/files/thumb", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		full, _, err := s.requestedFile(req.user, r)
+		if err != nil {
+			return err
+		}
+		return s.sendThumb(w, r, full)
 	}))
 
 	mux.HandleFunc("GET /api/files/download", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
@@ -492,7 +535,7 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		if permanent(req.user, in.RelPath) {
+		if lockedIn(req.user, in.Scope, in.RelPath) {
 			return fail(403, "Built-in folders cannot be renamed.")
 		}
 		name, err := cleanName(in.NewName)
@@ -542,8 +585,9 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			return fail(400, "Destination directory does not exist.")
 		}
 		moving := in.Mode == "move"
+		sources := []string{}
 		for _, rel := range in.Items {
-			if cleanRel(rel) == "" || (moving && permanent(req.user, rel)) {
+			if cleanRel(rel) == "" || (moving && lockedIn(req.user, in.SrcScope, rel)) {
 				return fail(403, "Built-in folders cannot be moved.")
 			}
 			src, err := s.resolve(srcBase, rel)
@@ -557,26 +601,51 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			if info.IsDir() && within(src, destDir) {
 				return fail(400, "Cannot "+in.Mode+" a folder inside itself.")
 			}
-			name := filepath.Base(src)
-			dst := unique(filepath.Join(destDir, name))
-			if moving {
-				err = move(src, dst)
-			} else {
-				size := info.Size()
-				if info.IsDir() {
-					size = dirSize(src)
-				}
-				if err = s.room(req.user, size); err == nil {
-					err = copyTree(src, dst)
-				}
-			}
-			if err != nil {
-				return err
-			}
-			s.record(req, map[bool]string{true: "file.move", false: "file.copy"}[moving], name, "to "+cleanRel(in.DestPath))
+			sources = append(sources, src)
 		}
-		writeJSON(w, 200, obj{"ok": true})
-		return nil
+		if len(sources) == 0 {
+			return fail(404, "Those items no longer exist.")
+		}
+		task := &job{UserID: req.user.ID, Kind: map[bool]string{true: "move", false: "copy"}[moving],
+			Title: jobTitle(sources), items: len(sources), claimed: sources, exclusive: moving}
+		who := *req
+		err = s.jobs.start(task, func() error {
+			defer s.sizes.expire()
+			sizes := make([]int64, len(sources))
+			for i, src := range sources {
+				if info, err := os.Lstat(src); err == nil {
+					if sizes[i] = info.Size(); info.IsDir() {
+						sizes[i] = dirSize(src)
+					}
+				}
+				task.total.Add(sizes[i])
+			}
+			if !moving {
+				if err := s.room(who.user, task.total.Load()); err != nil {
+					return err
+				}
+			}
+			for i, src := range sources {
+				name := filepath.Base(src)
+				target := filepath.Join(destDir, name)
+				var err error
+				if moving {
+					err = s.jobs.moveItem(src, target, sizes[i], &task.done)
+				} else {
+					_, err = s.jobs.copyItem(src, target, &task.done)
+				}
+				if err != nil {
+					return err
+				}
+				task.itemsDone.Add(1)
+				s.record(&who, "file."+task.Kind, name, "to "+cleanRel(in.DestPath))
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return s.answer(w, task, obj{})
 	}))
 
 	s.trashRoutes(mux)
@@ -740,4 +809,11 @@ func (s *server) requestedFile(account user, r *http.Request) (string, string, e
 		return "", "", err
 	}
 	return full, base, nil
+}
+
+func jobTitle(paths []string) string {
+	if len(paths) == 1 {
+		return filepath.Base(paths[0])
+	}
+	return filepath.Base(paths[0]) + " + " + strconv.Itoa(len(paths)-1)
 }

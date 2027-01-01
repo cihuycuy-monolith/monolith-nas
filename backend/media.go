@@ -103,8 +103,10 @@ func (s *server) cached(source, variant, ext string, build func(ctx context.Cont
 		os.Chtimes(target, now, now)
 		return target, nil
 	}
-	media.slots <- struct{}{}
-	defer func() { <-media.slots }()
+	if variant != "thumb" {
+		media.slots <- struct{}{}
+		defer func() { <-media.slots }()
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}

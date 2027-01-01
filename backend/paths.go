@@ -59,7 +59,7 @@ func cleanRel(rel string) string {
 // keluar lewat ".." atau symlink, atau menuju folder milik sistem, ditolak.
 func (s *server) resolve(base, rel string) (string, error) {
 	denied := fail(403, "Access denied.")
-	if strings.ContainsRune(rel, 0) || slices.Contains(strings.Split(strings.ReplaceAll(rel, "\\", "/"), "/"), "..") {
+	if parts := strings.Split(strings.ReplaceAll(rel, "\\", "/"), "/"); strings.ContainsRune(rel, 0) || slices.Contains(parts, "..") || slices.Contains(parts, trashFolder) {
 		return "", denied
 	}
 	clean := cleanRel(rel)
@@ -112,6 +112,11 @@ func permanent(u user, rel string) bool {
 		}
 	}
 	return slices.Contains(list, rel)
+}
+
+// lockedIn: folder bawaan hanya terkunci di penyimpanan sistem, tidak di disk lain.
+func lockedIn(u user, scope, rel string) bool {
+	return cleanRel(rel) == "" || scope != "disk" && permanent(u, rel)
 }
 
 func cleanName(name string) (string, error) {

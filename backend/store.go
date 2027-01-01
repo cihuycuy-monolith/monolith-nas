@@ -63,6 +63,7 @@ type trashItem struct {
 	DiskID   string `json:"original_disk_id,omitempty"`
 	Stored   string `json:"trash_rel_name"`
 	Deleted  string `json:"deleted_at"`
+	OnDisk   bool   `json:"on_disk,omitempty"`
 }
 
 type logEntry struct {
@@ -77,18 +78,19 @@ type logEntry struct {
 }
 
 type database struct {
-	Shares        []*share               `json:"shares,omitempty"`
-	SharePassword bool                   `json:"sharePassword,omitempty"`
-	Users         []*user                `json:"users"`
-	Sessions      map[string]*sessionRow `json:"sessions"` // kunci: hash token
-	Settings      map[string]string      `json:"settings"`
-	Trash         []trashItem            `json:"trash"`
-	Logs          []logEntry             `json:"logs"`
-	NextLog       int64                  `json:"nextLog"`
-	Apps          []*installedApp        `json:"apps"`
-	Catalogs      []*catalogSource       `json:"catalogs"`
-	Backups       []*backupTask          `json:"backups"`
-	Disks         map[string]diskConfig  `json:"disks"` // kunci: UUID sistem berkas
+	Shares        []*share                     `json:"shares,omitempty"`
+	SharePassword bool                         `json:"sharePassword,omitempty"`
+	Users         []*user                      `json:"users"`
+	Sessions      map[string]*sessionRow       `json:"sessions"` // kunci: hash token
+	Settings      map[string]string            `json:"settings"`
+	Trash         []trashItem                  `json:"trash"`
+	Logs          []logEntry                   `json:"logs"`
+	NextLog       int64                        `json:"nextLog"`
+	Apps          []*installedApp              `json:"apps"`
+	Catalogs      []*catalogSource             `json:"catalogs"`
+	Backups       []*backupTask                `json:"backups"`
+	Disks         map[string]diskConfig        `json:"disks"`           // kunci: UUID sistem berkas
+	Views         map[string]map[string]string `json:"views,omitempty"` // tampilan per folder
 }
 
 const maxLogs = 2000

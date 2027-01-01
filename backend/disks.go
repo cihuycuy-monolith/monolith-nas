@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 )
@@ -87,10 +86,10 @@ func (f flexible) number() int64 {
 }
 
 type blockDevice struct {
-	Name, Kname, Path, Type, Model, Vendor, Serial, Tran, Pttype, Fstype, Fsver, Label, UUID, Partuuid flexible
-	Size, Rm, Hotplug, Rota, Ro                                                                        flexible
-	Mountpoints                                                                                        []*string
-	Children                                                                                           []*blockDevice
+	Name, Kname, Path, Type, Model, Vendor, Serial, Tran, Pttype, Fstype, Fsver, Label, UUID, Partuuid, Parttype flexible
+	Size, Rm, Hotplug, Rota, Ro                                                                                  flexible
+	Mountpoints                                                                                                  []*string
+	Children                                                                                                     []*blockDevice
 }
 
 func (d *blockDevice) mounts() []string {
@@ -105,7 +104,7 @@ func (d *blockDevice) mounts() []string {
 
 func lsblk() ([]*blockDevice, error) {
 	out, err := exec.Command("lsblk", "-J", "-b", "-o",
-		"NAME,KNAME,PATH,TYPE,SIZE,MODEL,VENDOR,SERIAL,TRAN,RM,HOTPLUG,ROTA,RO,PTTYPE,FSTYPE,FSVER,LABEL,UUID,PARTUUID,MOUNTPOINTS").Output()
+		"NAME,KNAME,PATH,TYPE,SIZE,MODEL,VENDOR,SERIAL,TRAN,RM,HOTPLUG,ROTA,RO,PTTYPE,FSTYPE,FSVER,LABEL,UUID,PARTUUID,PARTTYPE,MOUNTPOINTS").Output()
 	if err != nil {
 		return nil, fail(500, "Unable to scan disks.")
 	}
@@ -638,7 +637,6 @@ func (s *server) createPartitions(name string, in diskInput) error {
 }
 
 func (s *server) diskRoutes(mux *http.ServeMux) {
-	var lock sync.Mutex // aksi disk dijalankan satu per satu
 	mux.HandleFunc("GET /api/storage/devices", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		out, err := s.inventory()
 		if err != nil {
@@ -656,10 +654,14 @@ func (s *server) diskRoutes(mux *http.ServeMux) {
 			if confirm && !in.Confirm {
 				return fail(400, "Confirmation is required.")
 			}
-			if !lock.TryLock() {
-				return fail(409, "Another disk operation is running.")
+			if !s.diskLock.TryLock() {
+				// Pemasangan otomatis hanya sebentar; tunggu sesaat.
+				time.Sleep(2 * time.Second)
+				if !s.diskLock.TryLock() {
+					return fail(409, "Another disk operation is running.")
+				}
 			}
-			defer lock.Unlock()
+			defer s.diskLock.Unlock()
 			name := r.PathValue("name")
 			if err := do(name, in); err != nil {
 				return err
