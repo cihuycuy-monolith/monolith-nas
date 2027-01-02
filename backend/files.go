@@ -656,7 +656,7 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 				if moving {
 					err = s.jobs.moveItem(src, target, sizes[i], &task.done)
 				} else {
-					_, err = s.jobs.copyItem(src, target, &task.done)
+					_, err = s.jobs.copyItem(src, target, &task.done, false)
 				}
 				if err != nil {
 					return err
@@ -725,7 +725,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, req *request) er
 	tempDir := filepath.Join(s.state, "uploads")
 	if q.Get("scope") == "disk" {
 		// Ditulis langsung di disk tujuan: tidak memenuhi disk sistem dan tidak disalin dua kali.
-		tempDir = filepath.Join(base, trashFolder, "uploads")
+		if tempDir, err = diskTrash(base, "uploads"); err != nil {
+			return err
+		}
 	}
 	// Berkas lama yang ditimpa masuk ke Trash.
 	var replace func(rel, full string)
@@ -794,18 +796,19 @@ func (s *server) receive(u user, base, parent, name, tempDir string, src io.Read
 	if err != nil {
 		return 0, "", err
 	}
+	limit, tooBig := s.uploadLimit(u, base, tempDir)
 	temp, err := os.CreateTemp(tempDir, "*.part")
 	if err != nil {
 		return 0, "", err
 	}
 	defer os.Remove(temp.Name())
-	size, copyErr := io.Copy(temp, src)
+	// Dibatasi sambil menulis, bukan sesudah seluruh berkas sampai.
+	size, copyErr := io.Copy(temp, io.LimitReader(src, limit+1))
 	if err := errors.Join(copyErr, temp.Chmod(0o644), temp.Close()); err != nil {
 		return 0, "", err
 	}
-	// Berkas sementara sudah memakai ruang disk; yang tersisa diperiksa hanya kuota.
-	if u.Role != roleAdmin && u.QuotaBytes > 0 && dirSize(base)+size > u.QuotaBytes {
-		return 0, "", fail(507, "Personal storage quota exceeded.")
+	if size > limit {
+		return 0, "", tooBig
 	}
 	full, err := s.resolve(base, path.Join(cleanRel(parent), rel))
 	if err != nil {
@@ -860,7 +863,7 @@ func (s *server) replace(req *request, scope, diskID, base, rel, target, src str
 	if _, err := os.Lstat(target); err != nil || target == src || within(target, src) {
 		return nil
 	}
-	if lockedIn(req.user, scope, rel) {
+	if real, err := filepath.EvalSymlinks(target); lockedIn(req.user, scope, rel) || (err == nil && s.isReserved(real)) {
 		return nil
 	}
 	var size atomic.Int64

@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -32,8 +33,9 @@ type share struct {
 }
 
 type shareService struct {
-	mu   sync.Mutex
-	conf string // berkas smb.conf; kosong (di uji) berarti sistem tidak disentuh
+	mu      sync.Mutex
+	applied string // konfigurasi yang sedang berlaku
+	conf    string // berkas smb.conf; kosong (di uji) berarti sistem tidak disentuh
 }
 
 func shareName(raw string) (string, error) {
@@ -103,12 +105,8 @@ func (s *server) applyShares() error {
 		return nil
 	}
 	// Folder yang sudah hilang dilewati agar share lain tetap jalan.
-	list := []share{}
-	for _, sh := range s.shareList() {
-		if info, err := os.Stat(sh.Path); err == nil && info.IsDir() {
-			list = append(list, sh)
-		}
-	}
+	list := s.liveShares(s.shareList(), mountedDisks)
+	s.shares.applied = smbConfig(list)
 	exec.Command("nft", "flush", "set", "inet", "monolith", "smb_ports").Run()
 	if len(list) == 0 {
 		exec.Command("systemctl", "stop", "monolith-smb").Run()
@@ -289,4 +287,44 @@ func (s *server) shareRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, s.shareStatus())
 		return nil
 	}))
+}
+
+// liveShares membuang folder yang hilang, dan folder disk yang disknya sudah
+// bukan disk yang dulu dibagikan (flashdisk lain bisa memakai alamat yang sama).
+func (s *server) liveShares(all []share, disks func() []obj) []share {
+	list, mounted := []share{}, []obj(nil)
+	for _, sh := range all {
+		if sh.DiskID != "" {
+			if mounted == nil {
+				mounted = disks()
+			}
+			if !slices.ContainsFunc(mounted, func(d obj) bool {
+				point, _ := d["mountPoint"].(string)
+				return d["id"] == sh.DiskID && point != "" && within(point, sh.Path)
+			}) {
+				continue
+			}
+		}
+		if info, err := os.Stat(sh.Path); err == nil && info.IsDir() {
+			list = append(list, sh)
+		}
+	}
+	return list
+}
+
+// syncShares menerapkan ulang bila ada disk yang dicabut atau dipasang.
+func (s *server) syncShares() {
+	all := s.shareList()
+	if s.shares.conf == "" || !slices.ContainsFunc(all, func(sh share) bool { return sh.DiskID != "" }) {
+		return
+	}
+	now := smbConfig(s.liveShares(all, mountedDisks))
+	s.shares.mu.Lock()
+	changed := now != s.shares.applied
+	s.shares.mu.Unlock()
+	if changed {
+		if err := s.applyShares(); err != nil {
+			log.Printf("berbagi berkas: %v", err)
+		}
+	}
 }

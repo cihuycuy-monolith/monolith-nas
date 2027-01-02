@@ -79,7 +79,10 @@ func duration(ctx context.Context, in *os.File) float64 {
 	cmd := unprivileged(ctx, "ffprobe", "-v", "error", "-protocol_whitelist", "fd,pipe", "-fd", "3",
 		"-show_entries", "format=duration", "-of", "default=nw=1:nk=1", "fd:")
 	cmd.ExtraFiles = []*os.File{in}
-	output, err := cmd.Output()
+	var buffer bytes.Buffer
+	cmd.Stdout = &buffer
+	err := expendable(cmd)
+	output := buffer.Bytes()
 	if err != nil {
 		return 0
 	}
@@ -95,13 +98,13 @@ func ffmpegAt(ctx context.Context, in, out *os.File, seconds float64, options ..
 	if _, err := in.Seek(0, 0); err != nil {
 		return err
 	}
-	args := []string{"-nostdin", "-v", "error", "-protocol_whitelist", "fd,pipe", "-ss", strconv.FormatFloat(seconds, 'f', 2, 64), "-fd", "3", "-i", "fd:"}
+	args := []string{"-nostdin", "-v", "error", "-protocol_whitelist", "fd,pipe", "-max_pixels", maxPixels, "-ss", strconv.FormatFloat(seconds, 'f', 2, 64), "-fd", "3", "-i", "fd:"}
 	args = append(append(args, options...), "-y", "-fd", "4", "fd:")
 	cmd := unprivileged(ctx, "ffmpeg", args...)
 	cmd.ExtraFiles = []*os.File{in, out}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := expendable(cmd); err != nil {
 		return commandError(err, stderr.String())
 	}
 	if info, err := out.Stat(); err != nil || info.Size() == 0 {

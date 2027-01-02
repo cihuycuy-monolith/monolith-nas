@@ -195,8 +195,39 @@ func (s *server) room(u user, incoming int64) error {
 	if err != nil {
 		return err
 	}
-	if dirSize(home)+incoming > u.QuotaBytes {
+	if dirSize(home)+s.trashUsage(u.ID)+incoming > u.QuotaBytes {
 		return fail(507, "Personal storage quota exceeded.")
 	}
 	return nil
+}
+
+// Ruang yang selalu disisakan agar sistem tetap bisa menulis.
+const diskReserve = 256 << 20
+
+// trashUsage: sampah di /DATA tetap memakai jatah pemiliknya.
+func (s *server) trashUsage(userID string) (total int64) {
+	s.store.view(func(db *database) {
+		for _, t := range db.Trash {
+			if t.UserID == userID && !t.OnDisk {
+				total += t.Size
+			}
+		}
+	})
+	return
+}
+
+// uploadLimit adalah byte terbanyak yang boleh ditulis satu unggahan.
+func (s *server) uploadLimit(u user, base, tempDir string) (int64, error) {
+	total, free := diskUsage(tempDir)
+	limit := free - min(diskReserve, total/20)
+	full := fail(507, "Insufficient disk space on host volume.")
+	if u.Role != roleAdmin && u.QuotaBytes > 0 {
+		if left := u.QuotaBytes - dirSize(base) - s.trashUsage(u.ID); left < limit {
+			limit, full = left, fail(507, "Personal storage quota exceeded.")
+		}
+	}
+	if limit < 0 {
+		return 0, full
+	}
+	return limit, full
 }

@@ -165,7 +165,7 @@ func unprivileged(ctx context.Context, name string, args ...string) *exec.Cmd {
 
 // ffmpegInput: berkas sumber dibaca lewat fd 3; protokol lain dimatikan agar isi
 // berkas (mis. daftar putar) tidak bisa membuka berkas atau alamat lain.
-var ffmpegInput = []string{"-nostdin", "-v", "error", "-protocol_whitelist", "fd,pipe", "-fd", "3", "-i", "fd:"}
+var ffmpegInput = []string{"-nostdin", "-v", "error", "-protocol_whitelist", "fd,pipe", "-max_pixels", maxPixels, "-fd", "3", "-i", "fd:"}
 
 func ffmpeg(ctx context.Context, in, out *os.File, options ...string) error {
 	args := append(slices.Clone(ffmpegInput), options...)
@@ -174,7 +174,7 @@ func ffmpeg(ctx context.Context, in, out *os.File, options ...string) error {
 	cmd.ExtraFiles = []*os.File{in, out}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := expendable(cmd); err != nil {
 		return commandError(err, stderr.String())
 	}
 	if info, err := out.Stat(); err != nil || info.Size() == 0 {
@@ -228,8 +228,10 @@ func convertHEIF(ctx context.Context, in, out *os.File) error {
 		}
 	}
 	cmd := unprivileged(ctx, "heif-dec", "-q", "90", source.Name(), filepath.Join(dir, "out.jpg"))
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return commandError(err, string(output))
+	var output bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &output, &output
+	if err := expendable(cmd); err != nil {
+		return commandError(err, output.String())
 	}
 	// Berkas berisi beberapa gambar menghasilkan out-1.jpg, out-2.jpg, ...
 	results, _ := filepath.Glob(filepath.Join(dir, "out*.jpg"))
@@ -373,7 +375,10 @@ func embedded(ctx context.Context, video string) []subtitleTrack {
 	cmd := unprivileged(ctx, "ffprobe", "-v", "error", "-protocol_whitelist", "fd,pipe", "-select_streams", "s",
 		"-show_entries", "stream=codec_name:stream_tags=language,title", "-of", "json", "-fd", "3", "-i", "fd:")
 	cmd.ExtraFiles = []*os.File{in}
-	output, err := cmd.Output()
+	var buffer bytes.Buffer
+	cmd.Stdout = &buffer
+	err = expendable(cmd)
+	output := buffer.Bytes()
 	if err != nil {
 		return tracks
 	}
@@ -528,4 +533,17 @@ func (s *server) extractSubtitle(source string, n int) (string, error) {
 	}
 	data, err := os.ReadFile(result)
 	return string(data), err
+}
+
+// maxPixels membatasi gambar raksasa yang kecil di disk tetapi menghabiskan memori.
+const maxPixels = "80000000"
+
+// expendable membuat proses anak lebih dulu dikorbankan saat memori habis;
+// tanpa ini ia mewarisi perlindungan milik layanan web.
+func expendable(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	os.WriteFile("/proc/"+strconv.Itoa(cmd.Process.Pid)+"/oom_score_adj", []byte("600"), 0o644)
+	return cmd.Wait()
 }

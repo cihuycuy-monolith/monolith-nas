@@ -302,10 +302,16 @@ func (s *server) authRoutes(mux *http.ServeMux) {
 		return nil
 	}))
 
-	mux.HandleFunc("POST /api/auth/login", anonymous("login", 12, func(w http.ResponseWriter, r *http.Request) error {
+	mux.HandleFunc("POST /api/auth/login", anonymous("login", 60, func(w http.ResponseWriter, r *http.Request) error {
 		var in struct{ Username, Password string }
 		if err := readBody(w, r, &in); err != nil {
 			return err
+		}
+		// Dihitung per akun: masuk dengan akun sendiri tidak membuka lagi tebakan ke akun lain.
+		attempt := "login-user:" + clientIP(r) + ":" + strings.ToLower(clip(in.Username, 64, ""))
+		if !s.limits.allow(attempt, 12, 15*time.Minute) {
+			w.Header().Set("Retry-After", "900")
+			return fail(429, "Too many attempts. Try again later.")
 		}
 		var u user
 		s.store.view(func(db *database) {
@@ -328,7 +334,7 @@ func (s *server) authRoutes(mux *http.ServeMux) {
 		if u.Disabled {
 			return fail(403, "Access denied.")
 		}
-		s.limits.reset("login:" + clientIP(r))
+		s.limits.reset(attempt)
 		var raw, csrf string
 		if err := s.store.update(func(db *database) error {
 			raw, csrf = startSession(db, u.ID, clientIP(r))

@@ -33,7 +33,11 @@ func (s *server) stored(t trashItem) string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(base, trashFolder, t.UserID, t.Stored)
+	dir, err := diskTrash(base, t.UserID)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, t.Stored)
 }
 
 func visible(req *request, t trashItem) bool {
@@ -186,7 +190,11 @@ func (s *server) discard(req *request, scope, diskID, base, rel, src string, don
 	}
 	to := filepath.Join(s.trashDir(), item.UserID, item.Stored)
 	if item.OnDisk {
-		to = filepath.Join(base, trashFolder, item.UserID, item.Stored)
+		dir, err := diskTrash(base, item.UserID)
+		if err != nil {
+			return err
+		}
+		to = filepath.Join(dir, item.Stored)
 	}
 	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 		return err
@@ -311,4 +319,24 @@ func (s *server) forget(id string) {
 		db.Trash = slices.DeleteFunc(db.Trash, func(t trashItem) bool { return t.ID == id })
 		return nil
 	})
+}
+
+// diskTrash mengembalikan folder di dalam .monolith-trash sebuah disk. Disk yang
+// disiapkan orang lain bisa berisi symlink di sana, jadi setiap tingkat diperiksa.
+func diskTrash(base string, parts ...string) (string, error) {
+	dir := base
+	for _, name := range append([]string{trashFolder}, parts...) {
+		dir = filepath.Join(dir, name)
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() {
+			return "", fail(403, "The trash folder on this disk is not a real folder.")
+		}
+	}
+	return dir, nil
 }

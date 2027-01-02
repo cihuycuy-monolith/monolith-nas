@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -254,7 +253,9 @@ func copyFile(ctx context.Context, src, dst string, done *atomic.Int64) error {
 }
 
 // copyItem menyalin src ke nama baru di dstDir. Salinan setengah jadi dibuang.
-func (j *jobRunner) copyItem(src, target string, done *atomic.Int64) (dst string, err error) {
+// Saat moving, apa pun yang tidak bisa disalin membatalkan semuanya, karena
+// sumbernya akan dihapus.
+func (j *jobRunner) copyItem(src, target string, done *atomic.Int64, moving bool) (dst string, err error) {
 	info, err := os.Lstat(src)
 	if err != nil {
 		return "", err
@@ -273,11 +274,18 @@ func (j *jobRunner) copyItem(src, target string, done *atomic.Int64) (dst string
 			}
 			rel, _ := filepath.Rel(src, full)
 			switch {
-			case strings.HasPrefix(d.Name(), trashFolder):
-				return filepath.SkipDir
 			case d.IsDir():
 				return os.MkdirAll(filepath.Join(dst, rel), 0o755)
+			case d.Type()&fs.ModeSymlink != 0 && moving:
+				link, err := os.Readlink(full)
+				if err != nil {
+					return err
+				}
+				return os.Symlink(link, filepath.Join(dst, rel))
 			case !d.Type().IsRegular():
+				if moving {
+					return fail(400, d.Name()+" is a special file and cannot be moved to another disk.")
+				}
 				return nil // symlink dan berkas khusus tidak disalin
 			}
 			return copyFile(ctx, full, filepath.Join(dst, rel), done)
@@ -304,7 +312,7 @@ func (j *jobRunner) moveItem(src, target string, size int64, done *atomic.Int64)
 	if !errors.Is(err, syscall.EXDEV) {
 		return err
 	}
-	if _, err := j.copyItem(src, target, done); err != nil {
+	if _, err := j.copyItem(src, target, done, true); err != nil {
 		return err
 	}
 	return os.RemoveAll(src)

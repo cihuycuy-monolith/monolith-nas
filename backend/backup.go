@@ -322,13 +322,14 @@ func (s *server) runBackup(task backupTask, progress func(done, total int64, fil
 		return err
 	}
 	defer source.Close()
-	dest, _, err := open(task.Dest)
+	dest, destPath, err := open(task.Dest)
 	if err != nil {
 		return err
 	}
 	defer dest.Close()
 	skip := func(name string) bool {
-		return s.isReserved(filepath.Join(sourcePath, name)) || strings.HasSuffix(name, ".monolith-part")
+		return s.isReserved(filepath.Join(sourcePath, name)) || s.isReserved(filepath.Join(destPath, name)) ||
+			strings.HasSuffix(name, ".monolith-part")
 	}
 	return additiveCopy(context.Background(), source, dest, skip, progress)
 }

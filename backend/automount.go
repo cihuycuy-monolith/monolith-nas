@@ -81,6 +81,7 @@ func (s *server) watchDisks(ctx context.Context) {
 	defer tick.Stop()
 	for {
 		s.mountNew(seen)
+		s.syncShares()
 		select {
 		case <-ctx.Done():
 			return
