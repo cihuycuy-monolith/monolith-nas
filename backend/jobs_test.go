@@ -106,3 +106,47 @@ func TestSMBActivity(t *testing.T) {
 		t.Fatalf("selesai: %+v", list)
 	}
 }
+
+func TestNameConflicts(t *testing.T) {
+	s, c := admin(t)
+	write := func(rel, content string) {
+		os.WriteFile(filepath.Join(s.data, rel), []byte(content), 0o644)
+	}
+	read := func(rel string) string {
+		raw, _ := os.ReadFile(filepath.Join(s.data, rel))
+		return string(raw)
+	}
+	write("Documents/a.txt", "baru")
+	write("Media/a.txt", "lama")
+	found := c.call("POST", "/api/files/conflicts", obj{"destPath": "Media", "items": []string{"a.txt", "b.txt"}}, 200)["existing"].([]any)
+	if len(found) != 1 || found[0] != "a.txt" {
+		t.Fatal("konflik:", found)
+	}
+	copyTo := func(mode string) {
+		c.call("POST", "/api/files/transfer", obj{"mode": "copy", "items": []string{"Documents/a.txt"}, "destPath": "Media", "conflict": mode}, 200)
+	}
+	copyTo("skip")
+	if read("Media/a.txt") != "lama" {
+		t.Fatal("skip menimpa")
+	}
+	copyTo("keep")
+	if read("Media/a (1).txt") != "baru" {
+		t.Fatal("duplikat tidak dibuat")
+	}
+	copyTo("replace")
+	if read("Media/a.txt") != "baru" {
+		t.Fatal("tidak ditimpa")
+	}
+	c.upload("path=Media&conflict=replace", "a.txt", "unggahan", 201)
+	if read("Media/a.txt") != "unggahan" {
+		t.Fatal("unggahan tidak menimpa:", read("Media/a.txt"))
+	}
+	if items := c.call("GET", "/api/files/trash", nil, 200)["items"].([]any); len(items) != 2 {
+		t.Fatal("yang ditimpa harus ada di Trash:", len(items))
+	}
+	// Menyalin ke folder asal dengan "timpa" tidak boleh membuang sumbernya.
+	c.call("POST", "/api/files/transfer", obj{"mode": "copy", "items": []string{"Documents/a.txt"}, "destPath": "Documents", "conflict": "replace"}, 200)
+	if read("Documents/a.txt") != "baru" {
+		t.Fatal("sumber hilang")
+	}
+}

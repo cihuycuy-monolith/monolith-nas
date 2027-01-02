@@ -1197,6 +1197,23 @@ func (s *server) appRoutes(mux *http.ServeMux) {
 		return nil
 	}))
 
+	// Pemasangan yang sedang berjalan atau baru selesai, untuk notifikasi.
+	mux.HandleFunc("GET /api/apps/install-jobs", s.admin(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		jobs := []installJob{}
+		recent := time.Now().Add(-jobKeep)
+		s.apps.mu.Lock()
+		for _, job := range s.apps.jobs {
+			updated, err := time.Parse(time.RFC3339, job.UpdatedAt)
+			if job.Status == "running" || (err == nil && updated.After(recent)) {
+				jobs = append(jobs, *job)
+			}
+		}
+		s.apps.mu.Unlock()
+		slices.SortFunc(jobs, func(a, b installJob) int { return strings.Compare(a.UpdatedAt, b.UpdatedAt) })
+		writeJSON(w, 200, obj{"jobs": jobs})
+		return nil
+	}))
+
 	mux.HandleFunc("GET /api/apps/install-status/{id}", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
 		s.apps.mu.Lock()
 		job := s.apps.jobs[r.PathValue("id")]
@@ -1243,36 +1260,6 @@ func (s *server) appRoutes(mux *http.ServeMux) {
 		}
 		s.record(req, "apps.docker."+in.Action, app.Name, app.Status)
 		writeJSON(w, 200, obj{"app": app})
-		return nil
-	}))
-
-	mux.HandleFunc("POST /api/apps/webapp", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
-		var in struct{ Name, TargetURL, IconURL, Category, Description string }
-		if err := readBody(w, r, &in); err != nil {
-			return err
-		}
-		name := strings.TrimSpace(in.Name)
-		if name == "" || len([]rune(name)) > 80 {
-			return fail(400, "Application name must be between 1 and 80 characters.")
-		}
-		target, ok := httpURL(in.TargetURL)
-		if !ok {
-			return fail(400, "Only http:// and https:// URLs are permitted.")
-		}
-		slug := slugify(name)
-		if _, taken := s.findApp("webapp:" + slug); taken {
-			slug += "-" + newID()[:4]
-		}
-		app := installedApp{ID: "webapp:" + slug, AppType: "webapp", Slug: slug, Name: name, Description: clip(in.Description, 300, target),
-			Category: clip(in.Category, 40, "Web Apps"), TargetURL: target, WebPath: "/", Status: "running", CreatedBy: req.user.ID, CreatedAt: now()}
-		if icon, ok := httpURL(in.IconURL); ok {
-			app.IconURL = icon
-		}
-		if err := s.saveApp(app); err != nil {
-			return err
-		}
-		s.record(req, "apps.webapp.create", app.Name, app.TargetURL)
-		writeJSON(w, 201, obj{"app": app})
 		return nil
 	}))
 

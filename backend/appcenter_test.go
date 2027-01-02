@@ -66,7 +66,7 @@ func TestCatalogAndCompose(t *testing.T) {
 }
 
 func TestAppCenterAPI(t *testing.T) {
-	_, newClient := start(t)
+	s, newClient := start(t)
 	c := newClient()
 	c.call("POST", "/api/auth/setup", obj{"username": "admin", "password": "rahasia-uji-1", "confirmPassword": "rahasia-uji-1"}, 201)
 
@@ -86,13 +86,20 @@ func TestAppCenterAPI(t *testing.T) {
 	}
 	c.call("DELETE", "/api/apps/catalogs/"+defaultCatalogID, nil, 400)
 
-	made := c.call("POST", "/api/apps/webapp", obj{"name": "Router", "targetUrl": "http://192.168.1.1"}, 201)
-	c.call("POST", "/api/apps/webapp", obj{"name": "Jahat", "targetUrl": "javascript:alert(1)"}, 400)
-	id := made["app"].(obj)["id"].(string)
-	if len(c.call("GET", "/api/apps/installed", nil, 200)["apps"].([]any)) != 1 {
-		t.Fatal("webapp tidak tercatat")
+	// Aplikasi web kustom dari versi lama tetap terdaftar, bisa dibuka, dan bisa
+	// dihapus, walaupun yang baru tidak bisa dibuat lagi.
+	if err := s.saveApp(installedApp{ID: "webapp:router", AppType: "webapp", Slug: "router", Name: "Router",
+		TargetURL: "http://192.168.1.1", WebPath: "/", Status: "running"}); err != nil {
+		t.Fatal(err)
 	}
-	c.call("DELETE", "/api/apps/installed/"+id, nil, 200)
+	apps := c.call("GET", "/api/apps/installed", nil, 200)["apps"].([]any)
+	if len(apps) != 1 || apps[0].(obj)["targetUrl"] != "http://192.168.1.1" {
+		t.Fatal("webapp lama tidak tercatat", apps)
+	}
+	c.call("DELETE", "/api/apps/installed/webapp:router", nil, 200)
+	if left := c.call("GET", "/api/apps/installed", nil, 200)["apps"].([]any); len(left) != 0 {
+		t.Fatal("webapp lama tidak terhapus", left)
+	}
 }
 
 func TestOfficialCatalog(t *testing.T) {

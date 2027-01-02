@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode"
@@ -222,6 +224,7 @@ type itemsInput struct {
 	DiskID, SrcDiskID, DestDiskID                            string
 	SrcScope, DestScope, DestPath, ID                        string
 	Items, Dirs                                              []string
+	Conflict                                                 string // skip, replace, atau keep (bawaan)
 }
 
 // body membaca JSON lalu menyiapkan folder dasar milik pengguna.
@@ -601,9 +604,18 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			if info.IsDir() && within(src, destDir) {
 				return fail(400, "Cannot "+in.Mode+" a folder inside itself.")
 			}
+			if in.Conflict == "skip" {
+				if _, err := os.Lstat(filepath.Join(destDir, filepath.Base(src))); err == nil {
+					continue
+				}
+			}
 			sources = append(sources, src)
 		}
 		if len(sources) == 0 {
+			if in.Conflict == "skip" {
+				writeJSON(w, 200, obj{"ok": true})
+				return nil
+			}
 			return fail(404, "Those items no longer exist.")
 		}
 		task := &job{UserID: req.user.ID, Kind: map[bool]string{true: "move", false: "copy"}[moving],
@@ -629,6 +641,11 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 				name := filepath.Base(src)
 				target := filepath.Join(destDir, name)
 				var err error
+				if in.Conflict == "replace" {
+					if err := s.replace(&who, in.DestScope, in.DestDiskID, destBase, path.Join(cleanRel(in.DestPath), name), target, src); err != nil {
+						return err
+					}
+				}
 				if moving {
 					err = s.jobs.moveItem(src, target, sizes[i], &task.done)
 				} else {
@@ -649,6 +666,7 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 	}))
 
 	s.trashRoutes(mux)
+	s.conflictRoute(mux)
 }
 
 func (s *server) create(w http.ResponseWriter, r *http.Request, req *request, action string, make func(string, itemsInput) error) error {
@@ -698,6 +716,21 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, req *request) er
 		return fail(400, "Invalid upload.")
 	}
 	tempDir := filepath.Join(s.state, "uploads")
+	if q.Get("scope") == "disk" {
+		// Ditulis langsung di disk tujuan: tidak memenuhi disk sistem dan tidak disalin dua kali.
+		tempDir = filepath.Join(base, trashFolder, "uploads")
+	}
+	// Berkas lama yang ditimpa masuk ke Trash.
+	var replace func(rel, full string)
+	if q.Get("conflict") == "replace" {
+		replace = func(rel, full string) {
+			if info, err := os.Lstat(full); err == nil && info.Mode().IsRegular() {
+				if err := s.replace(req, q.Get("scope"), q.Get("diskId"), base, rel, full, ""); err != nil {
+					log.Printf("menimpa %q: %v", rel, err)
+				}
+			}
+		}
+	}
 	if err := os.MkdirAll(tempDir, 0o700); err != nil {
 		return err
 	}
@@ -725,7 +758,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, req *request) er
 		if name == "" {
 			name = filepath.Base(part.FileName())
 		}
-		size, final, err := s.receive(req.user, base, q.Get("path"), name, tempDir, part)
+		size, final, err := s.receive(req.user, base, q.Get("path"), name, tempDir, part, replace)
 		relative = ""
 		if err != nil {
 			warning = err
@@ -749,7 +782,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, req *request) er
 	return nil
 }
 
-func (s *server) receive(u user, base, parent, name, tempDir string, src io.Reader) (int64, string, error) {
+func (s *server) receive(u user, base, parent, name, tempDir string, src io.Reader, replace func(rel, full string)) (int64, string, error) {
 	rel, err := cleanUploadPath(name)
 	if err != nil {
 		return 0, "", err
@@ -773,6 +806,9 @@ func (s *server) receive(u user, base, parent, name, tempDir string, src io.Read
 	}
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return 0, "", err
+	}
+	if replace != nil {
+		replace(path.Join(cleanRel(parent), rel), full)
 	}
 	full = unique(full)
 	return size, full, move(temp.Name(), full)
@@ -809,6 +845,45 @@ func (s *server) requestedFile(account user, r *http.Request) (string, string, e
 		return "", "", err
 	}
 	return full, base, nil
+}
+
+// replace menyingkirkan isi lama ke Trash sebelum ditimpa, sehingga masih bisa
+// dipulihkan. Sumber yang sama dengan tujuan dibiarkan (hasilnya diduplikat).
+func (s *server) replace(req *request, scope, diskID, base, rel, target, src string) error {
+	if _, err := os.Lstat(target); err != nil || target == src || within(target, src) {
+		return nil
+	}
+	if lockedIn(req.user, scope, rel) {
+		return nil
+	}
+	var size atomic.Int64
+	return s.discard(req, scope, diskID, base, rel, target, &size)
+}
+
+// conflictRoute memberi tahu nama mana yang sudah ada di folder tujuan.
+func (s *server) conflictRoute(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/files/conflicts", s.authed(func(w http.ResponseWriter, r *http.Request, req *request) error {
+		var in itemsInput
+		if err := readBody(w, r, &in); err != nil {
+			return err
+		}
+		base, err := s.scopeBase(req.user, in.DestScope, in.DestDiskID)
+		if err != nil {
+			return err
+		}
+		existing := []string{}
+		for _, name := range in.Items {
+			full, err := s.resolve(base, path.Join(cleanRel(in.DestPath), cleanRel(name)))
+			if err != nil {
+				continue
+			}
+			if _, err := os.Lstat(full); err == nil {
+				existing = append(existing, name)
+			}
+		}
+		writeJSON(w, 200, obj{"existing": existing})
+		return nil
+	}))
 }
 
 func jobTitle(paths []string) string {

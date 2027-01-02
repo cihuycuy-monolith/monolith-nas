@@ -103,7 +103,7 @@ func (s *server) cached(source, variant, ext string, build func(ctx context.Cont
 		os.Chtimes(target, now, now)
 		return target, nil
 	}
-	if variant != "thumb" {
+	if !strings.HasPrefix(variant, "thumb") {
 		media.slots <- struct{}{}
 		defer func() { <-media.slots }()
 	}
