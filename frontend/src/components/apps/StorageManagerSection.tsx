@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   ChevronRight,
   Cpu,
@@ -218,9 +217,237 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
     return <HardDrive className={className} />;
   };
 
-  const selectedDisk = selectedDiskPath
-    ? inventory?.disks.find((d) => d.path === selectedDiskPath) || null
-    : null;
+
+  // Rincian tampil di bawah kartunya, tanpa pindah halaman.
+  const renderDetail = (selectedDisk: StorageDiskInfo) => (
+    <div data-testid={`disk-detail-${selectedDisk.name}`} className="space-y-3 border-t border-neutral-100 dark:border-neutral-900 p-4">
+      <p className="text-[11px] font-mono text-neutral-500">
+        {selectedDisk.path}
+        {selectedDisk.serial ? ` · S/N ${selectedDisk.serial}` : ''}
+      </p>
+            {selectedDisk.isSystemDisk && (
+              <div
+                data-testid="system-disk-protection-notice"
+                className="flex items-start gap-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100/80 dark:bg-neutral-900 p-3.5 text-xs"
+              >
+                <Lock className="w-4 h-4 shrink-0 mt-0.5 text-neutral-700 dark:text-neutral-300" />
+                <div>
+                  <p className="font-semibold">{t('storage.systemDiskLockedTitle')}</p>
+                  <p className="text-neutral-600 dark:text-neutral-400 mt-0.5">
+                    {t('storage.systemDiskLockedDesc', { reasons: selectedDisk.systemReasons.join(', ') })}
+                  </p>
+                </div>
+              </div>
+            )}
+      {!selectedDisk.isSystemDisk && (
+        <>
+            <div className="flex flex-wrap items-center gap-2">
+              {!selectedDisk.isSystemDisk && (
+                <>
+                  <button
+                    type="button"
+                    disabled={!selectedDisk.canCreatePartitionTable}
+                    data-testid="disk-gpt-init-btn"
+                    onClick={() => openModal({ type: 'gpt', disk: selectedDisk })}
+                    className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
+                  >
+                    <Disc className="w-3.5 h-3.5" />
+                    <span>{t('storage.createGpt')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selectedDisk.canCreatePartition}
+                    data-testid="disk-create-part-btn"
+                    onClick={() => openModal({ type: 'createPart', disk: selectedDisk })}
+                    className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-45"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('storage.createPartition')}</span>
+                  </button>
+                  {(selectedDisk.removable || selectedDisk.transport === 'usb') && (
+                    <button
+                      type="button"
+                      disabled={!selectedDisk.canEject}
+                      data-testid="disk-eject-btn"
+                      onClick={() => openModal({ type: 'eject', disk: selectedDisk })}
+                      className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
+                    >
+                      <Power className="w-3.5 h-3.5" />
+                      <span>{t('storage.ejectUsb')}</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+            {selectedDisk.partitions.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 p-6 text-center space-y-2">
+                <p className="text-xs font-medium">{t('storage.emptyDiskTitle')}</p>
+                <p className="text-xs text-neutral-500">{t('storage.emptyDiskDesc')}</p>
+              </div>
+            ) : (
+              selectedDisk.partitions.map((part) => (
+                <div
+                  key={part.path}
+                  data-testid={`partition-card-${part.name}`}
+                  className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold font-mono">{part.path}</span>
+                        <span className="rounded-md bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 text-[10px] font-mono uppercase">
+                          {part.fsType}
+                        </span>
+                        {part.label && (
+                          <span className="rounded-md border border-neutral-200 dark:border-neutral-700 px-2 py-0.5 text-[10px] font-medium">
+                            {part.label}
+                          </span>
+                        )}
+                        {part.mounted ? (
+                          <span className="monolith-accent rounded-md px-2 py-0.5 text-[10px] font-medium">
+                            {t('storage.mounted')} · {part.readOnly ? t('finder.readOnly') : t('storage.readWrite')}
+                          </span>
+                        ) : (
+                          <span className="rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 px-2 py-0.5 text-[10px]">
+                            {t('storage.unmounted')}
+                          </span>
+                        )}
+                        {part.isSystemPartition && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-neutral-200 dark:bg-neutral-800 px-2 py-0.5 text-[10px] font-medium">
+                            <Lock className="w-3 h-3" />
+                            <span>{t('storage.systemPartition')}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-[11px] text-neutral-500 font-mono truncate">
+                        {part.mounted ? `${t('storage.mountPoint')}: ${part.mountPoint}` : t('storage.notMountedHint')}
+                        {part.uuid ? ` · UUID ${part.uuid}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="text-right font-mono tabular-nums text-xs shrink-0">
+                      <p className="font-semibold">{formatBytes(part.sizeBytes)}</p>
+                      {part.mounted && part.totalBytes > 0 && (
+                        <p className="text-[11px] text-neutral-500">
+                          {formatBytes(part.freeBytes)} {t('storage.freeWord')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Action Controls per Partition */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-900">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!part.mounted ? (
+                        <button
+                          type="button"
+                          disabled={!part.canMount}
+                          data-testid={`part-mount-${part.name}`}
+                          onClick={() => openModal({ type: 'mount', disk: selectedDisk, partition: part })}
+                          className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-40"
+                        >
+                          <FolderOpen className="w-3 h-3" />
+                          <span>{t('storage.mount')}</span>
+                        </button>
+                      ) : (
+                        <>
+                          {part.diskId && onOpenDiskInFileManager && (
+                            <button
+                              type="button"
+                              data-testid={`part-open-fm-${part.name}`}
+                              onClick={() => onOpenDiskInFileManager(part.diskId!)}
+                              className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>{t('storage.openInFileManager')}</span>
+                            </button>
+                          )}
+                          {!selectedDisk.isSystemDisk && !part.isSystemPartition && (
+                            <button
+                              type="button"
+                              disabled={!part.canUnmount}
+                              data-testid={`part-unmount-${part.name}`}
+                              onClick={() => handleQuickUnmount(part)}
+                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                            >
+                              <span>{t('storage.unmount')}</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+
+                      {!selectedDisk.isSystemDisk && !part.isSystemPartition && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={!part.canFormat}
+                            data-testid={`part-format-${part.name}`}
+                            onClick={() => openModal({ type: 'format', disk: selectedDisk, partition: part })}
+                            className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                          >
+                            <Disc className="w-3 h-3" />
+                            <span>{t('storage.format')}</span>
+                          </button>
+                          {part.isFormatted && (
+                            <button
+                              type="button"
+                              disabled={!inventory?.capabilities.privilegedActionsReady}
+                              data-testid={`part-label-${part.name}`}
+                              onClick={() => openModal({ type: 'label', disk: selectedDisk, partition: part })}
+                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                            >
+                              <Tag className="w-3 h-3" />
+                              <span>{t('storage.renameLabel')}</span>
+                            </button>
+                          )}
+                          {part.mounted && (
+                            <button
+                              type="button"
+                              disabled={!part.canEditPermissions}
+                              data-testid={`part-perms-${part.name}`}
+                              onClick={() => openModal({ type: 'permissions', disk: selectedDisk, partition: part })}
+                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                            >
+                              <Sliders className="w-3 h-3" />
+                              <span>{t('storage.permissions')}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={!part.canDelete}
+                            data-testid={`part-delete-${part.name}`}
+                            onClick={() => openModal({ type: 'deletePart', disk: selectedDisk, partition: part })}
+                            className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>{t('finder.delete')}</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {!selectedDisk.isSystemDisk && !part.isSystemPartition && part.isFormatted && (
+                      <label className="inline-flex items-center gap-2 text-[11px] cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={part.autoMount}
+                          disabled={!part.canConfigureAutoMount || togglingAutoMount === part.name}
+                          data-testid={`part-automount-${part.name}`}
+                          onChange={() => handleToggleAutoMount(part)}
+                          className="rounded border-neutral-400"
+                        />
+                        <span>{t('storage.autoMountUuid')}</span>
+                      </label>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+        </>
+      )}
+    </div>
+  );
 
   const handleSplitCountChange = (count: 2 | 3 | 4) => {
     setSplitCount(count);
@@ -351,316 +578,21 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
             {t('storage.noDisksDetected')}
           </div>
         </div>
-      ) : selectedDisk ? (
-        /* ======================== DEVICE DETAIL VIEW ======================== */
-        <div data-testid={`disk-detail-${selectedDisk.name}`} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              data-testid="disk-detail-back"
-              onClick={() => setSelectedDiskPath(null)}
-              className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{t('storage.backToDisks')}</span>
-            </button>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {!selectedDisk.isSystemDisk && (
-                <>
-                  <button
-                    type="button"
-                    disabled={!selectedDisk.canCreatePartitionTable}
-                    data-testid="disk-gpt-init-btn"
-                    onClick={() => openModal({ type: 'gpt', disk: selectedDisk })}
-                    className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
-                  >
-                    <Disc className="w-3.5 h-3.5" />
-                    <span>{t('storage.createGpt')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!selectedDisk.canCreatePartition}
-                    data-testid="disk-create-part-btn"
-                    onClick={() => openModal({ type: 'createPart', disk: selectedDisk })}
-                    className="monolith-accent inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-45"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{t('storage.createPartition')}</span>
-                  </button>
-                  {(selectedDisk.removable || selectedDisk.transport === 'usb') && (
-                    <button
-                      type="button"
-                      disabled={!selectedDisk.canEject}
-                      data-testid="disk-eject-btn"
-                      onClick={() => openModal({ type: 'eject', disk: selectedDisk })}
-                      className="monolith-btn inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-45"
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                      <span>{t('storage.ejectUsb')}</span>
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Hardware Spec Card */}
-          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="monolith-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
-                  {renderDiskIcon(selectedDisk)}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="text-sm font-semibold truncate">{selectedDisk.model}</h4>
-                    <span className="rounded-md bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 text-[10px] font-mono uppercase">
-                      {selectedDisk.deviceTypeLabel}
-                    </span>
-                    {selectedDisk.isSystemDisk && (
-                      <span
-                        data-testid="system-disk-badge"
-                        className="monolith-accent inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold"
-                      >
-                        <Shield className="w-3 h-3" />
-                        <span>{t('storage.systemDisk')}</span>
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-mono text-neutral-500 mt-0.5 truncate">
-                    {selectedDisk.path}
-                    {selectedDisk.serial ? ` · S/N ${selectedDisk.serial}` : ''}
-                  </p>
-                </div>
-              </div>
-
-              <div className="text-right font-mono tabular-nums">
-                <p className="text-sm font-semibold">{formatBytes(selectedDisk.sizeBytes)}</p>
-                <p className="text-[11px] text-neutral-500 uppercase">
-                  {selectedDisk.partitionTable === 'none' ? t('storage.unpartitioned') : `${selectedDisk.partitionTable} Table`}
-                </p>
-              </div>
-            </div>
-
-            {selectedDisk.isSystemDisk && (
-              <div
-                data-testid="system-disk-protection-notice"
-                className="flex items-start gap-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100/80 dark:bg-neutral-900 p-3.5 text-xs"
-              >
-                <Lock className="w-4 h-4 shrink-0 mt-0.5 text-neutral-700 dark:text-neutral-300" />
-                <div>
-                  <p className="font-semibold">{t('storage.systemDiskLockedTitle')}</p>
-                  <p className="text-neutral-600 dark:text-neutral-400 mt-0.5">
-                    {t('storage.systemDiskLockedDesc', { reasons: selectedDisk.systemReasons.join(', ') })}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Partition Capacity Visual Bar */}
-            {selectedDisk.sizeBytes > 0 && (
-              <div className="space-y-1.5">
-                <DiskUsageBar disk={selectedDisk} drives={drives} usage={usage} />
-                <div className="flex flex-wrap items-center justify-between text-[11px] text-neutral-500 tabular-nums">
-                  <span>
-                    {selectedDisk.partitions.length === 0
-                      ? t('storage.noPartitionsYet')
-                      : t('storage.partitionsCount', { count: selectedDisk.partitions.length })}
-                  </span>
-                  <span>
-                    {t('storage.allocatedTotal', {
-                      allocated: formatBytes(selectedDisk.partitions.reduce((s, p) => s + p.sizeBytes, 0)),
-                      total: formatBytes(selectedDisk.sizeBytes),
-                    })}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Partitions List */}
-          <div className="space-y-2.5">
-            {selectedDisk.partitions.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 p-6 text-center space-y-2">
-                <p className="text-xs font-medium">{t('storage.emptyDiskTitle')}</p>
-                <p className="text-xs text-neutral-500">{t('storage.emptyDiskDesc')}</p>
-              </div>
-            ) : (
-              selectedDisk.partitions.map((part) => (
-                <div
-                  key={part.path}
-                  data-testid={`partition-card-${part.name}`}
-                  className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-3"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold font-mono">{part.path}</span>
-                        <span className="rounded-md bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 text-[10px] font-mono uppercase">
-                          {part.fsType}
-                        </span>
-                        {part.label && (
-                          <span className="rounded-md border border-neutral-200 dark:border-neutral-700 px-2 py-0.5 text-[10px] font-medium">
-                            {part.label}
-                          </span>
-                        )}
-                        {part.mounted ? (
-                          <span className="monolith-accent rounded-md px-2 py-0.5 text-[10px] font-medium">
-                            {t('storage.mounted')} · {part.readOnly ? t('finder.readOnly') : t('storage.readWrite')}
-                          </span>
-                        ) : (
-                          <span className="rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 px-2 py-0.5 text-[10px]">
-                            {t('storage.unmounted')}
-                          </span>
-                        )}
-                        {part.isSystemPartition && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-neutral-200 dark:bg-neutral-800 px-2 py-0.5 text-[10px] font-medium">
-                            <Lock className="w-3 h-3" />
-                            <span>{t('storage.systemPartition')}</span>
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-[11px] text-neutral-500 font-mono truncate">
-                        {part.mounted ? `${t('storage.mountPoint')}: ${part.mountPoint}` : t('storage.notMountedHint')}
-                        {part.uuid ? ` · UUID ${part.uuid}` : ''}
-                      </p>
-                    </div>
-
-                    <div className="text-right font-mono tabular-nums text-xs shrink-0">
-                      <p className="font-semibold">{formatBytes(part.sizeBytes)}</p>
-                      {part.mounted && part.totalBytes > 0 && (
-                        <p className="text-[11px] text-neutral-500">
-                          {formatBytes(part.freeBytes)} {t('storage.freeWord')}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Action Controls per Partition */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-900">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {!part.mounted ? (
-                        <button
-                          type="button"
-                          disabled={!part.canMount}
-                          data-testid={`part-mount-${part.name}`}
-                          onClick={() => openModal({ type: 'mount', disk: selectedDisk, partition: part })}
-                          className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-40"
-                        >
-                          <FolderOpen className="w-3 h-3" />
-                          <span>{t('storage.mount')}</span>
-                        </button>
-                      ) : (
-                        <>
-                          {part.diskId && onOpenDiskInFileManager && (
-                            <button
-                              type="button"
-                              data-testid={`part-open-fm-${part.name}`}
-                              onClick={() => onOpenDiskInFileManager(part.diskId!)}
-                              className="monolith-accent inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              <span>{t('storage.openInFileManager')}</span>
-                            </button>
-                          )}
-                          {!selectedDisk.isSystemDisk && !part.isSystemPartition && (
-                            <button
-                              type="button"
-                              disabled={!part.canUnmount}
-                              data-testid={`part-unmount-${part.name}`}
-                              onClick={() => handleQuickUnmount(part)}
-                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
-                            >
-                              <span>{t('storage.unmount')}</span>
-                            </button>
-                          )}
-                        </>
-                      )}
-
-                      {!selectedDisk.isSystemDisk && !part.isSystemPartition && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={!part.canFormat}
-                            data-testid={`part-format-${part.name}`}
-                            onClick={() => openModal({ type: 'format', disk: selectedDisk, partition: part })}
-                            className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
-                          >
-                            <Disc className="w-3 h-3" />
-                            <span>{t('storage.format')}</span>
-                          </button>
-                          {part.isFormatted && (
-                            <button
-                              type="button"
-                              disabled={!inventory.capabilities.privilegedActionsReady}
-                              data-testid={`part-label-${part.name}`}
-                              onClick={() => openModal({ type: 'label', disk: selectedDisk, partition: part })}
-                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
-                            >
-                              <Tag className="w-3 h-3" />
-                              <span>{t('storage.renameLabel')}</span>
-                            </button>
-                          )}
-                          {part.mounted && (
-                            <button
-                              type="button"
-                              disabled={!part.canEditPermissions}
-                              data-testid={`part-perms-${part.name}`}
-                              onClick={() => openModal({ type: 'permissions', disk: selectedDisk, partition: part })}
-                              className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
-                            >
-                              <Sliders className="w-3 h-3" />
-                              <span>{t('storage.permissions')}</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={!part.canDelete}
-                            data-testid={`part-delete-${part.name}`}
-                            onClick={() => openModal({ type: 'deletePart', disk: selectedDisk, partition: part })}
-                            className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-2.5 py-1.5 text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>{t('finder.delete')}</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    {!selectedDisk.isSystemDisk && !part.isSystemPartition && part.isFormatted && (
-                      <label className="inline-flex items-center gap-2 text-[11px] cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={part.autoMount}
-                          disabled={!part.canConfigureAutoMount || togglingAutoMount === part.name}
-                          data-testid={`part-automount-${part.name}`}
-                          onChange={() => handleToggleAutoMount(part)}
-                          className="rounded border-neutral-400"
-                        />
-                        <span>{t('storage.autoMountUuid')}</span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
       ) : (
         /* ======================== DISK INVENTORY LIST ======================== */
         <div className="space-y-4">
           <div className="space-y-2.5">
             {inventory.disks.map((disk) => {
               const mountedCount = disk.partitions.filter((p) => p.mounted).length;
+              const open = selectedDiskPath === disk.path;
               return (
+                <div key={disk.path} className="overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800">
                 <button
-                  key={disk.path}
                   type="button"
                   data-testid={`disk-row-${disk.name}`}
-                  onClick={() => setSelectedDiskPath(disk.path)}
-                  className="monolith-btn w-full text-left rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
+                  aria-expanded={open}
+                  onClick={() => setSelectedDiskPath(open ? null : disk.path)}
+                  className="monolith-btn w-full text-left p-4 hover:bg-neutral-50 dark:hover:bg-neutral-900/60 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -690,8 +622,9 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                           )}
                         </div>
                         <p className="text-[11px] font-mono text-neutral-500 mt-0.5 truncate">
-                          {disk.path} · {disk.partitions.length} {t('storage.partitionsWord')} · {mountedCount}{' '}
-                          {t('storage.mountedWord')}
+                          {disk.isSystemDisk
+                            ? disk.path
+                            : `${disk.path} · ${disk.partitions.length} ${t('storage.partitionsWord')} · ${mountedCount} ${t('storage.mountedWord')}`}
                         </p>
                       </div>
                     </div>
@@ -700,13 +633,15 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                       <span className="text-xs font-semibold font-mono tabular-nums">
                         {formatBytes(disk.sizeBytes)}
                       </span>
-                      <ChevronRight className="w-4 h-4 text-neutral-400" />
+                      <ChevronRight className={`w-4 h-4 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`} />
                     </div>
                   </div>
                   <div className="mt-3">
                     <DiskUsageBar disk={disk} drives={drives} usage={usage} />
                   </div>
                 </button>
+                {open && renderDetail(disk)}
+                </div>
               );
             })}
           </div>

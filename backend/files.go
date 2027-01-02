@@ -378,40 +378,63 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 		items := []fileEntry{}
 		if query != "" {
 			q := r.URL.Query()
-			base, err := s.scopeBase(req.user, q.Get("scope"), q.Get("diskId"))
-			if err != nil {
-				return err
-			}
 			// Dengan path, pencarian terbatas pada folder itu beserta isinya.
 			inFolder := q.Has("path")
 			parent := cleanRel(q.Get("path"))
-			root, err := s.resolve(base, q.Get("path"))
-			if err != nil {
-				return err
-			}
 			needle := strings.ToLower(query)
-			s.walk(root, 100000, func(info fs.FileInfo, rel string) {
-				rel = path.Join(parent, rel)
-				if base == s.data && slices.Contains(reservedFolders, strings.Split(rel, "/")[0]) {
-					return
+			// scope=all: Home dan, untuk admin, setiap disk yang terbaca.
+			places := []searchPlace{{scope: q.Get("scope"), diskID: q.Get("diskId")}}
+			if q.Get("scope") == "all" && !inFolder {
+				places = []searchPlace{{scope: "personal"}}
+				if req.user.Role == roleAdmin {
+					for _, d := range mountedDisks() {
+						id, _ := d["id"].(string)
+						label, _ := d["label"].(string)
+						places = append(places, searchPlace{scope: "disk", diskID: id, label: label})
+					}
 				}
-				match := rel
-				if inFolder {
-					match = path.Base(rel)
+			}
+			for i, place := range places {
+				base, err := s.scopeBase(req.user, place.scope, place.diskID)
+				if err != nil && i > 0 {
+					continue // disk baru saja dicabut
 				}
-				if len(items) < 500 && strings.Contains(strings.ToLower(match), needle) {
+				if err != nil {
+					return err
+				}
+				root, err := s.resolve(base, q.Get("path"))
+				if err != nil {
+					return err
+				}
+				found := 0
+				s.walk(root, 200000, func(info fs.FileInfo, rel string) {
+					rel = path.Join(parent, rel)
+					if base == s.data && slices.Contains(reservedFolders, strings.Split(rel, "/")[0]) {
+						return
+					}
+					match := path.Base(rel)
+					if q.Get("scope") != "all" && !inFolder {
+						match = rel
+					}
+					if found >= 500 || !strings.Contains(strings.ToLower(match), needle) {
+						return
+					}
+					found++
 					e := entry(info, rel)
-					e.Permanent = e.IsDir && lockedIn(req.user, q.Get("scope"), rel)
-					if q.Get("scope") == "disk" {
-						e.Scope, e.DiskID = "disk", q.Get("diskId")
-					}
-					if parent := path.Dir(rel); parent != "." {
-						e.ParentPath = parent
-					}
+					e.Permanent = e.IsDir && lockedIn(req.user, place.scope, rel)
 					e.Virtual = "/home/" + rel
+					if place.scope == "disk" {
+						e.Scope, e.DiskID, e.DiskLabel = "disk", place.diskID, place.label
+						if place.label != "" {
+							e.Virtual = "/" + place.label + "/" + rel
+						}
+					}
+					if dir := path.Dir(rel); dir != "." {
+						e.ParentPath = dir
+					}
 					items = append(items, e)
-				}
-			})
+				})
+			}
 			rank := func(e fileEntry) int {
 				name := strings.ToLower(e.Name)
 				switch {
@@ -902,3 +925,5 @@ func jobTitle(paths []string) string {
 	}
 	return filepath.Base(paths[0]) + " + " + strconv.Itoa(len(paths)-1)
 }
+
+type searchPlace struct{ scope, diskID, label string }

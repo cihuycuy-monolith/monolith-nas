@@ -77,16 +77,17 @@ await page.getByTestId('folder-picker').waitFor();
 await page.getByTestId('picker-new-folder').click();
 await shot('9-pilih-folder');
 
-// File Manager: menu titik tiga, klik kanan, urutan kolom, dan dialog berbagi.
+// File Manager: tombol tampilan, menu klik kanan, urutan kolom, dan dialog berbagi.
 await open();
 await page.getByTestId('dock-app-finder').click();
-await page.getByTestId('finder-more-btn').click();
-await page.getByTestId('popup-menu').waitFor();
-await shot('9a-menu-titik-tiga');
-await page.getByTestId('menu-view-grid').click();
+await page.getByTestId('view-grid').click();
 await shot('9b-grid');
-await page.getByTestId('finder-more-btn').click();
-await page.getByTestId('menu-view-list').click();
+const ruang = await page.getByTestId('finder-body').boundingBox();
+await page.mouse.click(ruang.x + ruang.width - 20, ruang.y + ruang.height - 20, { button: 'right' });
+await page.getByTestId('menu-new-file').waitFor();
+await shot('9a-menu-kosong');
+await page.keyboard.press('Escape');
+await page.getByTestId('view-list').click();
 await page.getByTestId('sort-size').click();
 await page.getByTestId('sort-size').click();
 await page.waitForTimeout(3000); // ukuran folder dihitung di belakang layar
@@ -146,6 +147,23 @@ await shot('9j-notifikasi');
 await page.getByTestId('control-panel-trigger').click();
 await page.getByTestId('notification-list').waitFor();
 await shot('9k-panel-notifikasi');
+
+// Pencarian launcher dan kartu Storage yang melebar.
+await open();
+await page.getByTestId('dock-launchpad').click();
+await page.getByTestId('launchpad-search-input').fill('cat');
+await page.getByTestId('smart-search-hit-catatan.txt').first().waitFor();
+await shot('9m-cari');
+await open();
+await page.getByTestId('dock-app-settings').click();
+await page.getByTestId('settings-nav-storage').click();
+await page.getByTestId('all-drives-card').waitFor();
+await shot('9n-storage');
+const disk = page.locator('[data-testid^="disk-row-"]');
+if (await disk.count()) {
+  await disk.first().click();
+  await shot('9o-storage-melebar');
+}
 
 // Trash: klik kanan di dock.
 await open();

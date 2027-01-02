@@ -17,6 +17,8 @@ import {
   FolderUp,
   HardDrive,
   Info,
+  LayoutGrid,
+  List,
   Lock,
   Move,
   Music,
@@ -53,6 +55,7 @@ import { FilePreviewModal } from './FilePreviewModal';
 import { PopupMenu, type MenuItem } from './PopupMenu';
 import { ShareDialog } from './ShareDialog';
 import { FileVisual } from './FileVisual';
+import { getFileClipboard, setFileClipboard } from '../../utils/fileClipboard';
 import { ConflictDialog, type ConflictChoice } from './ConflictDialog';
 import { requestJobsPoll, useNotices } from '../../utils/activityStore';
 
@@ -725,6 +728,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
   const clickEntry = (e: React.MouseEvent, entry: FileEntry) => {
     e.stopPropagation();
     if (touch()) {
+      if (Date.now() - handledContextRef.current < 700) return; // baru saja tahan lama
       openEntry(entry);
       return;
     }
@@ -805,12 +809,55 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     if (button === 0) e.preventDefault();
   };
 
+  const copySelection = (paths: string[]) => {
+    if (paths.length > 0) setFileClipboard({ scope, diskId, items: paths });
+  };
+
+  /** Tempel selalu menyalin; nama yang sama memunculkan pilihan lewati/timpa/duplikat. */
+  const paste = (destPath: string) => {
+    const clip = getFileClipboard();
+    if (!clip || !canWrite) return;
+    void startTransfer({
+      mode: 'copy',
+      items: clip.items,
+      srcScope: clip.scope,
+      srcDiskId: clip.diskId,
+      destScope: scope,
+      destDiskId: diskId,
+      destPath,
+    });
+  };
+
+  // Layar sentuh tidak punya klik kanan; tahan lama membuka menu yang sama.
+  const pressRef = useRef<number | null>(null);
+  const cancelPress = () => {
+    if (pressRef.current !== null) window.clearTimeout(pressRef.current);
+    pressRef.current = null;
+  };
+  const startPress = (e: React.TouchEvent) => {
+    cancelPress();
+    if (activeView !== 'files' || e.touches.length !== 1) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    const path = (e.target as HTMLElement).closest('[data-finder-item]')?.getAttribute('data-finder-item');
+    pressRef.current = window.setTimeout(() => {
+      const entry = items.find((i) => i.relPath === path) || null;
+      handledContextRef.current = Date.now();
+      setSelected(entry ? [entry.relPath] : []);
+      setMenu({ x, y, entry });
+    }, 550);
+  };
+
   const onKeyDownInFinder = (e: React.KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || activeView !== 'files' || modalMode) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault();
       setSelected(items.map((i) => i.relPath));
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      copySelection(selected);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      e.preventDefault();
+      paste(relPath);
     } else if (e.key === 'Escape') {
       setSelected([]);
     } else if (e.key === 'Enter' && selected.length === 1) {
@@ -894,9 +941,32 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     const many = selected.length > 1;
     const movable = canWrite && !selectionHasPermanent;
     const list: MenuItem[] = [];
-    if (!many) list.push({ label: t('finder.open'), onSelect: () => openEntry(entry) });
+    if (!many) list.push({ label: t('finder.open'), testId: 'menu-open', onSelect: () => openEntry(entry) });
+    list.push({ label: t('finder.copyTo'), testId: 'menu-copy', onSelect: () => openTransfer('copy') });
+    if (movable) list.push({ label: t('finder.moveTo'), testId: 'menu-move', onSelect: () => openTransfer('move') });
+    list.push({ label: t('finder.copy'), testId: 'menu-clipboard-copy', onSelect: () => copySelection(selected.length ? selected : [entry.relPath]) });
+    if (canWrite && getFileClipboard()) {
+      list.push({ label: t('finder.paste'), testId: 'menu-paste', onSelect: () => paste(!many && entry.isDir ? entry.relPath : relPath) });
+    }
+    list.push({ label: t('finder.clear'), testId: 'menu-clear', onSelect: () => setSelected([]) });
+    if (!many) {
+      if (isAdmin) list.push({ label: t('finder.shareSmb'), testId: 'menu-share', onSelect: () => openShare(entry) });
+      if (movable) {
+        list.push({
+          label: t('finder.rename'),
+          testId: 'menu-rename',
+          onSelect: () => {
+            setRenameTarget(entry);
+            setModalInput(entry.name);
+            setModalMode('rename');
+          },
+        });
+      }
+      list.push({ label: t('finder.properties'), testId: 'menu-properties', onSelect: () => setInfoItem(entry) });
+    }
+    const extra: MenuItem[] = [];
     if (!many && !entry.isDir) {
-      list.push({
+      extra.push({
         label: t('finder.download'),
         testId: 'menu-download',
         onSelect: () => {
@@ -908,50 +978,21 @@ export const FinderApp: React.FC<FinderAppProps> = ({
         },
       });
     }
-    list.push({ label: t('finder.copyTo'), testId: 'menu-copy', onSelect: () => openTransfer('copy') });
-    if (movable) {
-      list.push({ label: t('finder.moveTo'), testId: 'menu-move', onSelect: () => openTransfer('move') });
-      list.push({ label: t('finder.delete'), testId: 'menu-delete', onSelect: () => void handleDelete(selected) });
+    if (!many && entry.category === 'image' && onUpdatePreferences) {
+      extra.push({ label: t('finder.setWallpaper'), testId: 'menu-wallpaper', onSelect: () => void setAsWallpaper(entry) });
     }
-    list.push({ label: t('finder.clear'), testId: 'menu-clear', onSelect: () => setSelected([]) });
-    if (!many) {
-      list.push('separator');
-      if (isAdmin) list.push({ label: t('finder.shareSmb'), testId: 'menu-share', onSelect: () => openShare(entry) });
-      if (entry.category === 'image' && onUpdatePreferences) {
-        list.push({ label: t('finder.setWallpaper'), testId: 'menu-wallpaper', onSelect: () => void setAsWallpaper(entry) });
-      }
-      if (movable) {
-        list.push({
-          label: t('finder.rename'),
-          onSelect: () => {
-            setRenameTarget(entry);
-            setModalInput(entry.name);
-            setModalMode('rename');
-          },
-        });
-      }
-      list.push({ label: t('finder.properties'), onSelect: () => setInfoItem(entry) });
-    }
-    return list;
+    if (movable) extra.push({ label: t('finder.delete'), testId: 'menu-delete', onSelect: () => void handleDelete(selected) });
+    return extra.length ? [...list, 'separator', ...extra] : list;
   };
 
-  const toolbarItems = (): MenuItem[] => {
-    const list: MenuItem[] = [
-      { label: t('finder.viewList'), testId: 'menu-view-list', checked: viewMode === 'list', onSelect: () => setViewMode('list') },
-      { label: t('finder.viewGrid'), testId: 'menu-view-grid', checked: viewMode === 'grid', onSelect: () => setViewMode('grid') },
-    ];
-    const picked = items.find((i) => selected.includes(i.relPath));
-    if (picked) {
-      list.push('separator', ...contextItems(picked));
-    }
-    if (onOpenNewWindow) {
-      list.push('separator', { label: t('finder.newWindow'), testId: 'finder-new-window-btn', onSelect: onOpenNewWindow });
-    }
+  /** Menu untuk klik kanan di ruang kosong. */
+  const blankItems = (): MenuItem[] => {
+    const list: MenuItem[] = [];
+    if (onOpenNewWindow) list.push({ label: t('finder.newWindow'), testId: 'finder-new-window-btn', onSelect: onOpenNewWindow });
     if (canWrite) {
       list.push(
-        'separator',
         { label: t('finder.newFolder'), testId: 'menu-new-folder', onSelect: () => { setModalInput(''); setModalMode('newFolder'); } },
-        { label: t('finder.newNote'), testId: 'menu-new-note', onSelect: () => { setModalInput(''); setNoteContent(''); setModalMode('newNote'); } },
+        { label: t('finder.newFile'), testId: 'menu-new-file', onSelect: () => { setModalInput(''); setNoteContent(''); setModalMode('newNote'); } },
         { label: t('finder.uploadFolder'), testId: 'menu-upload-folder', onSelect: () => folderInputRef.current?.click() },
         { label: t('finder.uploadFiles'), testId: 'menu-upload-files', onSelect: () => fileInputRef.current?.click() }
       );
@@ -1443,19 +1484,26 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                   />
                 </div>
 
-                <button
-                  type="button"
-                  data-testid="finder-more-btn"
-                  aria-label={t('finder.more')}
-                  aria-haspopup="menu"
-                  onClick={(e) => {
-                    const box = e.currentTarget.getBoundingClientRect();
-                    setMenu({ x: box.right - 190, y: box.bottom + 4, entry: null });
-                  }}
-                  className="monolith-btn flex h-8 w-9 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 text-base font-bold leading-none"
-                >
-                  <span aria-hidden="true" className="-mt-1.5">...</span>
-                </button>
+                <div className="flex overflow-hidden rounded-lg border border-neutral-300 dark:border-neutral-700" role="group">
+                  {(['list', 'grid'] as const).map((view) => {
+                    const Icon = view === 'list' ? List : LayoutGrid;
+                    const label = t(view === 'list' ? 'finder.viewList' : 'finder.viewGrid');
+                    return (
+                      <button
+                        key={view}
+                        type="button"
+                        data-testid={`view-${view}`}
+                        aria-label={label}
+                        title={label}
+                        aria-pressed={viewMode === view}
+                        onClick={() => setViewMode(view)}
+                        className={`flex h-8 w-9 items-center justify-center ${viewMode === view ? 'monolith-accent' : ''}`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -1482,6 +1530,10 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               ref={directoryBodyRef}
               data-testid="finder-body"
               onMouseDown={startMarquee}
+              onTouchStart={startPress}
+              onTouchMove={cancelPress}
+              onTouchEnd={cancelPress}
+              onTouchCancel={cancelPress}
               onContextMenu={(e) => {
                 e.preventDefault();
                 if (rightDownRef.current || Date.now() - handledContextRef.current < 400) return;
@@ -1896,7 +1948,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
 
             {modalMode === 'newNote' && (
               <form onSubmit={handleCreateNote} className="space-y-4">
-                <h3 className="text-sm font-semibold">{t('finder.createNoteTitle')}</h3>
+                <h3 className="text-sm font-semibold">{t('finder.newFile')}</h3>
                 <div>
                   <label htmlFor="note-name-input" className="block text-xs text-neutral-500 mb-1">
                     {t('finder.filename')}
@@ -2013,7 +2065,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
         <PopupMenu
           x={menu.x}
           y={menu.y}
-          items={menu.entry ? contextItems(menu.entry) : toolbarItems()}
+          items={menu.entry ? contextItems(menu.entry) : blankItems()}
           onClose={() => setMenu(null)}
         />
       )}

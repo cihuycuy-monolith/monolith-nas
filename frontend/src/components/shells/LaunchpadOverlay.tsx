@@ -1,14 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  File as FileIcon,
-  Film,
-  Folder,
-  Globe,
   HardDrive,
-  Image,
-  Music,
-  Plus,
   Search,
   X,
 } from 'lucide-react';
@@ -26,6 +19,8 @@ import type {
   SmartSearchFileHit,
 } from '../../types/monolith';
 import { DEFAULT_DOCK_APP_IDS } from '../../types/monolith';
+import { FileVisual } from '../apps/FileVisual';
+import type { FileEntry } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
 
 interface LaunchpadOverlayProps {
@@ -100,7 +95,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
     const timer = window.setTimeout(async () => {
       try {
         const res = await apiRequest<{ items: SmartSearchFileHit[] }>(
-          `/api/files/search?q=${encodeURIComponent(trimmedQuery)}&limit=30`
+          `/api/files/search?q=${encodeURIComponent(trimmedQuery)}&limit=60&scope=all`
         );
         if (!cancelled) {
           setFileHits(res.items || []);
@@ -151,14 +146,6 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
     { id: 'Media' as const, label: t('launchpad.media') },
     { id: 'System' as const, label: t('launchpad.system') },
   ];
-
-  const renderFileHitIcon = (hit: SmartSearchFileHit) => {
-    if (hit.isDir) return <Folder className="w-4 h-4 text-neutral-700 dark:text-neutral-200 shrink-0" />;
-    if (hit.category === 'image') return <Image className="w-4 h-4 text-neutral-600 dark:text-neutral-300 shrink-0" />;
-    if (hit.category === 'video') return <Film className="w-4 h-4 text-neutral-600 dark:text-neutral-300 shrink-0" />;
-    if (hit.category === 'audio') return <Music className="w-4 h-4 text-neutral-600 dark:text-neutral-300 shrink-0" />;
-    return <FileIcon className="w-4 h-4 text-neutral-500 dark:text-neutral-400 shrink-0" />;
-  };
 
   return (
     <motion.div
@@ -289,7 +276,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
                       className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800/80 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {renderFileHitIcon(hit)}
+                        <FileVisual entry={hit as unknown as FileEntry} scope={hit.scope} diskId={hit.diskId} />
                         <div className="min-w-0">
                           <p className="font-medium text-neutral-900 dark:text-neutral-100 truncate">
                             {hit.name}

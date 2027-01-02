@@ -756,6 +756,9 @@ const EN_US = {
   'storage.typeDocuments': 'Documents',
   'storage.typeArchives': 'Archives',
   'storage.typeOther': 'Other',
+  'finder.copy': 'Copy',
+  'finder.paste': 'Paste',
+  'finder.newFile': 'New File',
 } as const;
 
 export type TranslationKey = keyof typeof EN_US;
@@ -1465,6 +1468,9 @@ const ID: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'Dokumen',
   'storage.typeArchives': 'Arsip',
   'storage.typeOther': 'Lainnya',
+  'finder.copy': 'Salin',
+  'finder.paste': 'Tempel',
+  'finder.newFile': 'File Baru',
 };
 
 const FR: Record<TranslationKey, string> = {
@@ -2172,6 +2178,9 @@ const FR: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'Documents',
   'storage.typeArchives': 'Archives',
   'storage.typeOther': 'Autres',
+  'finder.copy': 'Copier',
+  'finder.paste': 'Coller',
+  'finder.newFile': 'Nouveau fichier',
 };
 
 const DE: Record<TranslationKey, string> = {
@@ -2879,6 +2888,9 @@ const DE: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'Dokumente',
   'storage.typeArchives': 'Archive',
   'storage.typeOther': 'Sonstiges',
+  'finder.copy': 'Kopieren',
+  'finder.paste': 'Einfügen',
+  'finder.newFile': 'Neue Datei',
 };
 
 const JA: Record<TranslationKey, string> = {
@@ -3586,6 +3598,9 @@ const JA: Record<TranslationKey, string> = {
   'storage.typeDocuments': '書類',
   'storage.typeArchives': 'アーカイブ',
   'storage.typeOther': 'その他',
+  'finder.copy': 'コピー',
+  'finder.paste': 'ペースト',
+  'finder.newFile': '新規ファイル',
 };
 
 const ZH: Record<TranslationKey, string> = {
@@ -4292,6 +4307,9 @@ const ZH: Record<TranslationKey, string> = {
   'storage.typeDocuments': '文稿',
   'storage.typeArchives': '压缩包',
   'storage.typeOther': '其他',
+  'finder.copy': '拷贝',
+  'finder.paste': '粘贴',
+  'finder.newFile': '新建文件',
 };
 
 const KO: Record<TranslationKey, string> = {
@@ -4999,6 +5017,9 @@ const KO: Record<TranslationKey, string> = {
   'storage.typeDocuments': '문서',
   'storage.typeArchives': '압축 파일',
   'storage.typeOther': '기타',
+  'finder.copy': '복사',
+  'finder.paste': '붙여넣기',
+  'finder.newFile': '새 파일',
 };
 
 const HI: Record<TranslationKey, string> = {
@@ -5706,6 +5727,9 @@ const HI: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'दस्तावेज़',
   'storage.typeArchives': 'संग्रह',
   'storage.typeOther': 'अन्य',
+  'finder.copy': 'कॉपी करें',
+  'finder.paste': 'पेस्ट करें',
+  'finder.newFile': 'नई फ़ाइल',
 };
 
 const AR: Record<TranslationKey, string> = {
@@ -6413,6 +6437,9 @@ const AR: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'المستندات',
   'storage.typeArchives': 'الأرشيفات',
   'storage.typeOther': 'أخرى',
+  'finder.copy': 'نسخ',
+  'finder.paste': 'لصق',
+  'finder.newFile': 'ملف جديد',
 };
 
 const MS: Record<TranslationKey, string> = {
@@ -7120,6 +7147,9 @@ const MS: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'Dokumen',
   'storage.typeArchives': 'Arkib',
   'storage.typeOther': 'Lain-lain',
+  'finder.copy': 'Salin',
+  'finder.paste': 'Tampal',
+  'finder.newFile': 'Fail Baharu',
 };
 
 const ES: Record<TranslationKey, string> = {
@@ -7827,6 +7857,9 @@ const ES: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'Documentos',
   'storage.typeArchives': 'Archivos comprimidos',
   'storage.typeOther': 'Otros',
+  'finder.copy': 'Copiar',
+  'finder.paste': 'Pegar',
+  'finder.newFile': 'Nuevo archivo',
 };
 
 const PT: Record<TranslationKey, string> = {
@@ -8534,6 +8567,9 @@ const PT: Record<TranslationKey, string> = {
   'storage.typeDocuments': 'Documentos',
   'storage.typeArchives': 'Arquivos compactados',
   'storage.typeOther': 'Outros',
+  'finder.copy': 'Copiar',
+  'finder.paste': 'Colar',
+  'finder.newFile': 'Novo arquivo',
 };
 
 export const TRANSLATIONS: Record<SystemLanguageCode, Record<TranslationKey, string>> = {
