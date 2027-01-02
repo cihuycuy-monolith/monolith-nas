@@ -140,7 +140,7 @@ const Featured: React.FC<{ apps: CatalogAppItem[]; onSelect: (app: CatalogAppIte
             onClick={() => onSelect(app)}
             className="w-full shrink-0 text-left"
           >
-            <div className="h-44 sm:h-56">
+            <div className="h-44 @lg:h-56">
               <Picture url={app.thumbnail || app.screenshots[0]} className="h-full w-full object-cover" />
             </div>
             <div className="flex items-center gap-3 bg-white dark:bg-neutral-950 px-4 py-3">
@@ -237,7 +237,7 @@ export const StoreHome: React.FC<StoreProps & { apps: CatalogAppItem[] }> = ({ a
       {recommended.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">{t('store.recommended')}</h2>
-          <div className="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-1 @lg:grid-cols-2 @3xl:grid-cols-3">
             {recommended.map((app) => (
               <Row key={app.id} {...props} app={app} />
             ))}
@@ -257,7 +257,7 @@ export const StoreList: React.FC<StoreProps & { title: string; apps: CatalogAppI
     <h2 className="text-sm font-semibold">
       {title} <span className="font-normal text-neutral-400">{apps.length}</span>
     </h2>
-    <div data-testid="appcenter-catalog-grid" className="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2 lg:grid-cols-3">
+    <div data-testid="appcenter-catalog-grid" className="grid grid-cols-1 gap-x-4 gap-y-1 @lg:grid-cols-2 @3xl:grid-cols-3">
       {apps.map((app) => (
         <Row key={app.id} {...props} app={app} testIds />
       ))}
@@ -337,7 +337,7 @@ export const StoreDetail: React.FC<
 
       {customForm}
 
-      <dl className="grid grid-cols-2 gap-3 border-y border-neutral-200 dark:border-neutral-800 py-3 md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 border-y border-neutral-200 dark:border-neutral-800 py-3 @lg:grid-cols-4">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0 text-center">
             <dt className="text-[10px] uppercase tracking-wide text-neutral-400">{label}</dt>

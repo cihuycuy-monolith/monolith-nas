@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { DownloadActivityPayload, FileEntry } from '../../types/monolith';
-import { apiRequest, getFileStreamUrl } from '../../utils/api';
+import { useMediaRefresh } from '../../hooks/useMediaRefresh';
+import { apiRequest, getFileStreamUrl, getFileThumbUrl } from '../../utils/api';
 import { formatBytes } from '../../utils/format';
+import { MediaThumb } from '../../utils/MediaThumb';
 
 interface PhotosAppProps {
   launchContext?: {
@@ -52,6 +54,14 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
   const [zoom, setZoom] = useState(1);
   const [dimensions, setDimensions] = useState<{ w: number; h: number } | null>(null);
 
+  // The gallery is unmounted while a photo is open, so keep its scroll position.
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const galleryScroll = useRef(0);
+
+  useLayoutEffect(() => {
+    if (activeIdx === null && galleryRef.current) galleryRef.current.scrollTop = galleryScroll.current;
+  }, [activeIdx]);
+
   const viewerPlaylist = useMemo<FileEntry[]>(() => {
     if (!isViewerOnly || !launchContext?.mediaEntry) return [];
     const list =
@@ -80,6 +90,8 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
       .then((res) => setPhotos(res.items || []))
       .finally(() => setLoading(false));
   }, [isViewerOnly]);
+
+  useMediaRefresh('image', isViewerOnly, setPhotos);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -215,6 +227,7 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
                   name: activePhoto.name,
                   scope: activePhoto.scope,
                   diskId: activePhoto.diskId,
+                  diskLabel: activePhoto.diskLabel,
                   relPath: activePhoto.relPath,
                   sizeBytes: activePhoto.sizeBytes,
                 })
@@ -304,7 +317,7 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
         </span>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-4">
+      <div ref={galleryRef} className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-4">
         {loading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {[1, 2, 3, 4].map((i) => (
@@ -329,7 +342,7 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                   {group.entries.map(({ photo, globalIndex }) => {
-                    const url = getFileStreamUrl({
+                    const thumbUrl = getFileThumbUrl({
                       scope: photo.scope,
                       diskId: photo.diskId,
                       relPath: photo.relPath,
@@ -340,15 +353,16 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
                         key={getEntryKey(photo)}
                         type="button"
                         aria-label={photo.name}
-                        onClick={() => setActiveIdx(globalIndex)}
+                        onClick={() => {
+                          galleryScroll.current = galleryRef.current?.scrollTop || 0;
+                          setActiveIdx(globalIndex);
+                        }}
                         className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:focus-visible:ring-accent"
                       >
-                        <img
-                          src={url}
+                        <MediaThumb
+                          src={thumbUrl}
                           alt={photo.name}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          fallback={<ImageIcon className="w-8 h-8" strokeWidth={1.5} />}
                         />
                         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-2.5 opacity-0 group-hover:opacity-100 transition-opacity">
                           <p className="truncate text-xs font-medium text-white">{photo.name}</p>

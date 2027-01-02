@@ -464,10 +464,10 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                         title={`${p.path} (${formatBytes(p.sizeBytes)})`}
                         className={`h-full border-r border-white/60 dark:border-neutral-950/60 ${
                           p.isSystemPartition
-                            ? 'bg-neutral-900 dark:bg-neutral-200'
+                            ? 'monolith-accent'
                             : idx % 2 === 0
-                              ? 'bg-neutral-700 dark:bg-neutral-400'
-                              : 'bg-neutral-500 dark:bg-neutral-500'
+                              ? 'monolith-accent opacity-70'
+                              : 'monolith-accent opacity-45'
                         }`}
                         style={{ width: `${Math.min(100, pct)}%` }}
                       />

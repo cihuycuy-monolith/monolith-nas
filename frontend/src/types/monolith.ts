@@ -101,6 +101,7 @@ export interface FileEntry {
   ownerUserId?: string;
   ownerDisplayName?: string;
   extension: string;
+  diskLabel?: string;
 }
 
 export interface DiskPartitionInfo {
@@ -487,6 +488,8 @@ export interface UploadEnqueueItem {
 }
 
 export interface UploadEnqueuePayload {
+  /** Berkas bernama sama ditimpa; yang lama masuk Trash. */
+  conflict?: 'replace';
   scope: FileScope;
   diskId?: string;
   diskLabel?: string;

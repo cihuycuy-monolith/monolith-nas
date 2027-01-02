@@ -56,7 +56,7 @@ for (const section of ['appearance', 'users', 'apps', 'storage', 'network', 'upd
 }
 const about = await page.getByTestId('about-monolith-card').innerText();
 
-// Tampilan baru 1.3.2.
+// Tampilan baru 1.3.3.
 await open();
 await page.getByTestId('monolith-brand-trigger').click();
 await shot('6-menu-tentang');
@@ -69,10 +69,12 @@ await shot('7-shutdown');
 await open();
 await page.getByTestId('dock-app-finder').click();
 await page.getByText('Documents', { exact: true }).last().dblclick();
-await page.getByLabel('Select catatan.txt').check();
+await page.locator('[data-finder-item="Documents/catatan.txt"]').click();
 await shot('8-terpilih');
-await page.getByRole('button', { name: /copy to/i }).first().click();
+await page.locator('[data-finder-item="Documents/catatan.txt"]').click({ button: 'right' });
+await page.getByTestId('menu-copy').click();
 await page.getByTestId('folder-picker').waitFor();
+await page.getByTestId('picker-new-folder').click();
 await shot('9-pilih-folder');
 
 // File Manager: menu titik tiga, klik kanan, urutan kolom, dan dialog berbagi.
@@ -97,11 +99,58 @@ await page.getByTestId('share-dialog').waitFor();
 await shot('9e-berbagi');
 await open();
 await page.getByTestId('dock-app-finder').click();
-await page.locator('[data-finder-item="Gallery"] td button').first().click();
+await page.locator('[data-finder-item="Gallery"]').dblclick();
 await page.locator('[data-finder-item="Gallery/foto.png"]').click({ button: 'right' });
 await page.getByTestId('menu-wallpaper').click();
 await page.getByRole('status').waitFor();
 await shot('9f-wallpaper');
+
+// Blok berkas dengan menggeser tombol kanan, dan Ctrl+A.
+await open();
+await page.getByTestId('dock-app-finder').click();
+await page.locator('[data-finder-item="Documents"]').waitFor();
+const body = await page.getByTestId('finder-body').boundingBox();
+await page.mouse.move(body.x + body.width - 20, body.y + body.height - 20);
+await page.mouse.down({ button: 'right' });
+await page.mouse.move(body.x + 10, body.y + 40, { steps: 12 });
+await shot('9g-blok');
+await page.mouse.up({ button: 'right' });
+await page.keyboard.press('Escape');
+await page.keyboard.press('Control+a');
+await shot('9h-ctrl-a');
+
+// Nama sama memunculkan pilihan, dan salinan masuk ke notifikasi.
+const pilihSalinan = async () => {
+  await open();
+  await page.getByTestId('dock-app-finder').click();
+  await page.locator('[data-finder-item="Documents"]').dblclick();
+  await page.locator('[data-finder-item="Documents/catatan.txt"]').click({ button: 'right' });
+  await page.getByTestId('menu-copy').click();
+  await page.getByTestId('folder-picker').waitFor();
+};
+await page.evaluate(async () => {
+  const me = await (await fetch('/api/auth/status')).json();
+  await fetch('/api/files/create-text', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MONOLITH', 'X-CSRF-Token': me.csrfToken },
+    body: JSON.stringify({ parentPath: '', name: 'catatan.txt', content: 'lama' }),
+  });
+});
+await pilihSalinan();
+await page.getByTestId('transfer-submit').click();
+await page.getByTestId('conflict-dialog').waitFor();
+await shot('9i-nama-sama');
+await page.getByTestId('conflict-keep').click();
+await page.getByTestId('notification-toasts').getByTestId('notice-card').first().waitFor();
+await shot('9j-notifikasi');
+await page.getByTestId('control-panel-trigger').click();
+await page.getByTestId('notification-list').waitFor();
+await shot('9k-panel-notifikasi');
+
+// Trash: klik kanan di dock.
+await open();
+await page.getByTestId('dock-app-trash').click({ button: 'right' });
+await shot('9l-menu-trash');
 
 // App Center: beranda toko, halaman detail, dan instal kustom.
 await open();
@@ -167,7 +216,7 @@ await page.locator('button[type=submit]').click();
 await page.getByTestId('desktop-dock').waitFor();
 await browser.close();
 console.log('Jawaban API >= 400:', JSON.stringify([...new Set(failed)]));
-if (!about.includes('MonolithOS Granite') || !about.includes('1.3.2')) throw new Error(`About salah: ${about}`);
+if (!about.includes('MonolithOS Granite') || !about.includes('1.3.3')) throw new Error(`About salah: ${about}`);
 if (errors.length) throw new Error(errors.join('\n'));
 if (failed.some((f) => f.startsWith('5') || f.startsWith('404'))) throw new Error('ada API yang belum ditangani');
 console.log('OK');

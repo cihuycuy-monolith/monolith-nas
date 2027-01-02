@@ -16,6 +16,8 @@ import type {
 import { formatBytes } from '../../utils/format';
 import { LaunchpadOverlay } from './LaunchpadOverlay';
 import { UploadActivityPopover } from './UploadActivityPopover';
+import { NotificationToasts } from './Notifications';
+import { useNotices } from '../../utils/activityStore';
 import { UserAvatar } from '../UserAvatar';
 
 interface MobileShellProps {
@@ -59,16 +61,10 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const wallpaper = resolveWallpaper(user.preferences.wallpaper);
   const activeLabel = activeApp ? getAppDisplayName(activeApp, t, installedApps) : '';
 
-  const activeUploadJobs = uploadJobs.filter((j) => j.status === 'uploading');
-  const isUploading = activeUploadJobs.length > 0;
-  const activeTotalBytes = activeUploadJobs.reduce((sum, j) => sum + j.totalBytes, 0);
-  const activeUploadedBytes = activeUploadJobs.reduce((sum, j) => sum + j.uploadedBytes, 0);
-  const uploadPercent =
-    activeTotalBytes > 0
-      ? Math.min(100, Math.round((activeUploadedBytes / activeTotalBytes) * 100))
-      : isUploading
-        ? 50
-        : 0;
+  const running = useNotices().filter((n) => n.state === 'running');
+  const isUploading = running.length > 0;
+  const measured = running.filter((n) => n.percent !== null);
+  const uploadPercent = measured.length > 0 ? Math.round(measured.reduce((sum, n) => sum + (n.percent ?? 0), 0) / measured.length) : 40;
 
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 15000);
@@ -169,6 +165,8 @@ export const MobileShell: React.FC<MobileShellProps> = ({
         </header>
       )}
 
+      <NotificationToasts hidden={activityOpen} onOpen={() => setActivityOpen(true)} />
+
       <AnimatePresence>
         {activityOpen && (
           <div className="fixed inset-0 z-50" onClick={() => setActivityOpen(false)}>
@@ -211,7 +209,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
               <>
                 <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-white"
+                    className="h-full rounded-full monolith-accent"
                     style={{ width: `${Math.min(100, storageOverview.usagePercent)}%` }}
                   />
                 </div>

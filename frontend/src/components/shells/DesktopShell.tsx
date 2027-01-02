@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import {
   MonolithAppTile,
-  getAppById,
   getAppDisplayName,
   getVisibleApps,
   isDynamicAppId,
@@ -28,6 +27,9 @@ import {
   type WindowState,
 } from '../../types/monolith';
 import { LaunchpadOverlay } from './LaunchpadOverlay';
+import { NotificationToasts } from './Notifications';
+import { publishNotice, requestJobsPoll, useNotices } from '../../utils/activityStore';
+import { apiRequest } from '../../utils/api';
 import { SystemControlPanel } from './SystemControlPanel';
 import {
   type ResizeDirection,
@@ -138,22 +140,16 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
     };
   }, []);
 
-  const activeUploadJobs = uploadJobs.filter((j) => j.status === 'uploading');
-  const isUploading = activeUploadJobs.length > 0;
-  const activeTotalBytes = activeUploadJobs.reduce((sum, j) => sum + j.totalBytes, 0);
-  const activeUploadedBytes = activeUploadJobs.reduce((sum, j) => sum + j.uploadedBytes, 0);
-  const uploadPercent =
-    activeTotalBytes > 0
-      ? Math.min(100, Math.round((activeUploadedBytes / activeTotalBytes) * 100))
-      : isUploading
-        ? 50
-        : 0;
-  const hasRecentFailures = uploadJobs.some((j) => j.failures.length > 0);
+  const notices = useNotices();
+  const runningNotices = notices.filter((n) => n.state === 'running');
+  const isBusy = runningNotices.length > 0;
+  const measured = runningNotices.filter((n) => n.percent !== null);
+  const busyPercent = measured.length > 0 ? Math.round(measured.reduce((sum, n) => sum + (n.percent ?? 0), 0) / measured.length) : 40;
+  const hasFailures = notices.some((n) => n.state === 'failed');
+  const emptyingTrash = runningNotices.some((n) => n.kind === 'empty');
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
 
   const activeWin = windows.find((w) => w.id === activeWindowId && !w.minimized) || null;
-  const activeAppLabel = activeWin
-    ? getAppDisplayName(activeWin.appId, t, installedApps)
-    : t('app.workspace');
   const wallpaper = resolveWallpaper(user.preferences.wallpaper);
   const visibleApps = useMemo(
     () => getVisibleApps(user.role, installedApps),
@@ -164,13 +160,15 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
   const activeDockIds = user.preferences.dockAppIds ?? DEFAULT_DOCK_APP_IDS;
   const dockApps = useMemo(() => {
     const byId = new Map(visibleApps.map((app) => [app.id, app]));
-    const resolved = [];
+    const resolved: typeof visibleApps = [];
     for (const id of activeDockIds) {
-      const match = byId.get(id as AppId);
+      const match = id === 'trash' ? undefined : byId.get(id as AppId);
       if (match) resolved.push(match);
     }
-    // Aplikasi yang sedang terbuka tetapi tidak di-pin ikut tampil selama jendelanya ada;
-    // di App Launcher ia tetap tercantum.
+    // Trash selalu di ujung kanan aplikasi yang disematkan.
+    const trash = byId.get('trash' as AppId);
+    if (trash) resolved.push(trash);
+    // Aplikasi terbuka yang tidak disematkan tampil di kanan Trash selama jendelanya ada.
     for (const win of windows) {
       const match = byId.get(win.appId);
       if (match && !resolved.includes(match)) resolved.push(match);
@@ -405,15 +403,12 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               setControlPanelOpen(false);
               setOpenMenu(openMenu === 'monolith' ? null : 'monolith');
             }}
-            className="flex items-center gap-1.5 rounded px-2 py-1 font-semibold tracking-tight hover:bg-black/5 dark:hover:bg-white/10 whitespace-nowrap shrink-0"
+            aria-label={systemName}
+            className="flex items-center rounded px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
           >
-            <span className="monolith-accent inline-block h-2.5 w-2.5 rounded-[2px]" aria-hidden="true" />
-            <span>{systemName}</span>
+            <img src="/icons/mark-dark.png" alt="" draggable={false} className="h-[15px] w-[15px] dark:hidden" />
+            <img src="/icons/mark-light.png" alt="" draggable={false} className="hidden h-[15px] w-[15px] dark:block" />
           </button>
-
-          <span data-testid="desktop-active-app-label" className="px-2 font-semibold text-neutral-900 dark:text-white whitespace-nowrap shrink-0">
-            {activeAppLabel}
-          </span>
         </div>
 
         <div className="flex items-center">
@@ -422,7 +417,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
             type="button"
             data-testid="control-panel-trigger"
             aria-expanded={controlPanelOpen}
-            aria-label={isUploading ? `Control Panel: uploading ${uploadPercent}%` : 'Control Panel'}
+            aria-label={isBusy ? `Control Panel: ${busyPercent}%` : 'Control Panel'}
             onClick={() => {
               setOpenMenu(null);
               setControlPanelOpen((v) => !v);
@@ -431,15 +426,15 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               controlPanelOpen ? 'bg-black/10 dark:bg-white/15' : ''
             }`}
           >
-            <PanelRight className={`w-4 h-4 ${isUploading ? 'animate-pulse text-neutral-950 dark:text-white' : ''}`} />
-            {!isUploading && hasRecentFailures && (
+            <PanelRight className={`w-4 h-4 ${isBusy ? 'animate-pulse text-neutral-950 dark:text-white' : ''}`} />
+            {!isBusy && hasFailures && (
               <span aria-hidden="true" className="monolith-accent ml-1 h-1.5 w-1.5 rounded-full" />
             )}
-            {isUploading && (
+            {isBusy && (
               <span
                 aria-hidden="true"
                 className="monolith-accent absolute bottom-0 left-0 h-[2px] transition-all duration-200"
-                style={{ width: `${uploadPercent}%` }}
+                style={{ width: `${busyPercent}%` }}
               />
             )}
           </button>
@@ -447,6 +442,8 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
       </header>
 
       {renderMenuDropdown()}
+
+      <NotificationToasts hidden={controlPanelOpen} onOpen={() => setControlPanelOpen(true)} />
 
       {/* Floating Right Control Sidebar-Box */}
       <AnimatePresence>
@@ -473,7 +470,6 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
         {windows.map((win) => {
           const isFocused = !win.minimized && win.id === activeWindowId;
           const localizedTitle = getAppDisplayName(win.appId, t, installedApps);
-          const def = visibleApps.find((a) => a.id === win.appId) || getAppById(win.appId, installedApps);
           const posStyle: React.CSSProperties = win.maximized
             ? {
                 top: 32,
@@ -533,14 +529,14 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                   };
                 }}
                 onDoubleClick={() => onMaximizeWindow(win.id)}
-                className="flex h-10 shrink-0 items-center justify-between border-b border-neutral-200/80 dark:border-neutral-800/80 bg-neutral-100/70 dark:bg-neutral-950/60 px-3.5 cursor-default"
+                className="monolith-titlebar flex h-10 shrink-0 items-center justify-between px-3.5 cursor-default"
               >
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     aria-label={`Close ${localizedTitle}`}
                     onClick={() => onCloseWindow(win.id)}
-                    className="monolith-menu-item group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-neutral-400/70 dark:bg-neutral-600 text-white dark:text-neutral-950 transition-colors"
+                    className="group flex h-3 w-3 items-center justify-center rounded-full bg-[#ff5f57] border border-black/15 text-black/60"
                   >
                     <X className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100" />
                   </button>
@@ -548,7 +544,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                     type="button"
                     aria-label={`Minimize ${localizedTitle}`}
                     onClick={() => onMinimizeWindow(win.id)}
-                    className="group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-neutral-300 dark:bg-neutral-700 hover:bg-neutral-600 dark:hover:bg-neutral-400 text-neutral-900 dark:text-neutral-950 transition-colors"
+                    className="group flex h-3 w-3 items-center justify-center rounded-full bg-[#ffbd2e] border border-black/15 text-black/60"
                   >
                     <Minus className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100" />
                   </button>
@@ -556,7 +552,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                     type="button"
                     aria-label={win.maximized ? `Restore ${localizedTitle}` : `Maximize ${localizedTitle}`}
                     onClick={() => onMaximizeWindow(win.id)}
-                    className="group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-neutral-300 dark:bg-neutral-700 hover:bg-neutral-600 dark:hover:bg-neutral-400 text-neutral-900 dark:text-neutral-950 transition-colors"
+                    className="group flex h-3 w-3 items-center justify-center rounded-full bg-[#28c940] border border-black/15 text-black/60"
                   >
                     {win.maximized ? (
                       <Minimize2 className="w-2 h-2 opacity-0 group-hover:opacity-100" />
@@ -567,9 +563,6 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200 truncate">
-                  {def && (def.iconUrl && !def.isDynamic
-                    ? <img src={def.iconUrl} alt="" className="w-4 h-4 shrink-0 object-contain" />
-                    : <def.icon className="w-3.5 h-3.5 opacity-70 shrink-0" />)}
                   <span className="truncate">{localizedTitle}</span>
                 </div>
 
@@ -692,7 +685,21 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               {t('dock.newWindow')}
             </button>
           )}
-          {onAddToDock && !activeDockIds.includes(dockItemContextMenu.appId) && (
+          {dockItemContextMenu.appId === 'trash' && (
+            <button
+              type="button"
+              data-testid="dock-empty-trash"
+              disabled={emptyingTrash || trashCount === 0}
+              onClick={() => {
+                setConfirmEmpty(true);
+                setDockItemContextMenu(null);
+              }}
+              className="monolith-menu-item w-full text-left px-3 py-1.5 rounded-lg disabled:opacity-40"
+            >
+              {t('dock.emptyTrash')}
+            </button>
+          )}
+          {onAddToDock && dockItemContextMenu.appId !== 'trash' && !activeDockIds.includes(dockItemContextMenu.appId) && (
             <button
               type="button"
               data-testid={`dock-pin-${dockItemContextMenu.appId}`}
@@ -705,7 +712,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               {t('dock.addToDock')}
             </button>
           )}
-          {onRemoveFromDock && activeDockIds.includes(dockItemContextMenu.appId) && (
+          {onRemoveFromDock && dockItemContextMenu.appId !== 'trash' && activeDockIds.includes(dockItemContextMenu.appId) && (
             <button
               type="button"
               data-testid={`dock-remove-${dockItemContextMenu.appId}`}
@@ -718,6 +725,43 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               {t('dock.removeFromDock')}
             </button>
           )}
+        </div>
+      )}
+
+      {confirmEmpty && (
+        <div className="fixed inset-0 z-[1150] flex items-center justify-center bg-black/30 p-4" onClick={() => setConfirmEmpty(false)}>
+          <div
+            role="alertdialog"
+            data-testid="dock-empty-trash-confirm"
+            onClick={(e) => e.stopPropagation()}
+            className="w-[320px] rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-5 text-center shadow-2xl"
+          >
+            <p className="text-sm font-semibold">{t('dock.emptyTrash')}</p>
+            <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">{t('dock.emptyTrashHint')}</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => setConfirmEmpty(false)} className="monolith-btn flex-1 rounded-lg border px-3 py-1.5 text-xs">
+                {t('panel.cancel')}
+              </button>
+              <button
+                type="button"
+                data-testid="dock-empty-trash-ok"
+                onClick={() => {
+                  setConfirmEmpty(false);
+                  apiRequest('/api/files/trash/empty', { method: 'POST', body: '{}' })
+                    .catch((err: Error) =>
+                      publishNotice({ id: `empty-error-${Date.now()}`, kind: 'empty', title: t('dock.emptyTrash'), subtitle: err.message, percent: null, state: 'failed' })
+                    )
+                    .finally(() => {
+                      requestJobsPoll();
+                      window.dispatchEvent(new CustomEvent('monolith-files-changed'));
+                    });
+                }}
+                className="monolith-accent flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium"
+              >
+                {t('dock.emptyTrash')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -912,8 +956,10 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 }}
                 onClick={() => {
                   setDockItemContextMenu(null);
+                  const front = !launchpadOpen && app.id !== 'trash' && isFocused ? activeWin : null;
                   if (launchpadOpen) setLaunchpadOpen(false);
-                  onOpenApp(app.id);
+                  if (front) onMinimizeWindow(front.id);
+                  else onOpenApp(app.id);
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();

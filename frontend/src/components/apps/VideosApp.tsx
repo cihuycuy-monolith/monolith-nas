@@ -14,8 +14,11 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { FileEntry } from '../../types/monolith';
-import { apiRequest, getFileStreamUrl } from '../../utils/api';
+import { useMediaRefresh } from '../../hooks/useMediaRefresh';
+import { apiRequest, getFileStreamUrl, getFileThumbUrl } from '../../utils/api';
 import { formatDuration } from '../../utils/format';
+import { MediaThumb } from '../../utils/MediaThumb';
+import { usePersistentVolume } from '../../utils/mediaVolume';
 
 interface VideosAppProps {
   launchContext?: {
@@ -31,8 +34,6 @@ interface SubtitleTrack {
   label: string;
   lang: string;
 }
-
-const videoFrameCache = new Map<string, string>();
 
 function getEntryKey(entry: FileEntry): string {
   return `${entry.scope}:${entry.diskId || 'home'}:${entry.ownerUserId || 'self'}:${entry.relPath}`;
@@ -50,110 +51,6 @@ function getLocalDayKey(isoDate: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const VideoThumbnail: React.FC<{ streamUrl: string; title: string }> = ({ streamUrl, title }) => {
-  const [thumbDataUrl, setThumbDataUrl] = useState<string | null>(() => videoFrameCache.get(streamUrl) || null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const cached = videoFrameCache.get(streamUrl);
-    if (cached) {
-      setThumbDataUrl(cached);
-      return;
-    }
-
-    let cancelled = false;
-    const video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = 'metadata';
-
-    const cleanup = () => {
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
-    };
-
-    const handleLoadedMetadata = () => {
-      if (cancelled) return;
-      const targetSec =
-        Number.isFinite(video.duration) && video.duration > 0
-          ? Math.min(1.5, Math.max(0.1, video.duration * 0.15))
-          : 0.1;
-      try {
-        video.currentTime = targetSec;
-      } catch {
-        setFailed(true);
-        cleanup();
-      }
-    };
-
-    const handleSeeked = () => {
-      if (cancelled) return;
-      try {
-        const w = video.videoWidth || 320;
-        const h = video.videoHeight || 180;
-        if (w <= 0 || h <= 0) {
-          setFailed(true);
-          cleanup();
-          return;
-        }
-        const canvas = document.createElement('canvas');
-        const targetW = Math.min(360, w);
-        const targetH = Math.max(1, Math.round((h / w) * targetW));
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, targetW, targetH);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-          videoFrameCache.set(streamUrl, dataUrl);
-          setThumbDataUrl(dataUrl);
-        } else {
-          setFailed(true);
-        }
-      } catch {
-        setFailed(true);
-      } finally {
-        cleanup();
-      }
-    };
-
-    const handleError = () => {
-      if (!cancelled) setFailed(true);
-      cleanup();
-    };
-
-    video.addEventListener('loadedmetadata', handleLoadedMetadata, { once: true });
-    video.addEventListener('seeked', handleSeeked, { once: true });
-    video.addEventListener('error', handleError, { once: true });
-    video.src = streamUrl;
-
-    return () => {
-      cancelled = true;
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      video.removeEventListener('seeked', handleSeeked);
-      video.removeEventListener('error', handleError);
-      cleanup();
-    };
-  }, [streamUrl]);
-
-  if (thumbDataUrl && !failed) {
-    return (
-      <img
-        src={thumbDataUrl}
-        alt={title}
-        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-      />
-    );
-  }
-
-  return (
-    <div className="flex h-full w-full items-center justify-center bg-neutral-900 text-neutral-400">
-      <Film className="w-8 h-8 opacity-70" strokeWidth={1.5} />
-    </div>
-  );
-};
-
 export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
   const { t, formatTimelineDate } = useI18n();
   const isViewerOnly = launchContext?.mediaMode === 'viewer' && Boolean(launchContext.mediaEntry);
@@ -165,12 +62,18 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
   const [viewerIdx, setViewerIdx] = useState(0);
 
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(1);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const {
+    volume,
+    muted,
+    attach: attachVideo,
+    setVolume,
+    toggleMute,
+    onVolumeChange,
+  } = usePersistentVolume('monolith.videos.volume', 1, videoRef);
 
   const viewerPlaylist = useMemo<FileEntry[]>(() => {
     if (!isViewerOnly || !launchContext?.mediaEntry) return [];
@@ -199,6 +102,8 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
       .then((res) => setVideos(res.items || []))
       .finally(() => setLoading(false));
   }, [isViewerOnly]);
+
+  useMediaRefresh('video', isViewerOnly, setVideos);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -340,9 +245,9 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
 
           <video
             key={streamUrl}
-            ref={videoRef}
+            ref={attachVideo}
             src={streamUrl}
-            muted={muted}
+            onVolumeChange={onVolumeChange}
             onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime || 0)}
             onLoadedMetadata={() => setDuration(videoRef.current?.duration || 0)}
             onPlay={() => setPlaying(true)}
@@ -429,7 +334,7 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
               <button
                 type="button"
                 aria-label={muted ? 'Unmute' : 'Mute'}
-                onClick={() => setMuted((m) => !m)}
+                onClick={toggleMute}
                 className="p-1.5 rounded hover:bg-white/10"
               >
                 {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -441,12 +346,7 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
                 max={1}
                 step={0.05}
                 value={muted ? 0 : volume}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setVolume(v);
-                  setMuted(v === 0);
-                  if (videoRef.current) videoRef.current.volume = v;
-                }}
+                onChange={(e) => setVolume(Number(e.target.value))}
                 className="w-20 accent-accent"
               />
               <button
@@ -513,7 +413,7 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                   {group.entries.map((video) => {
-                    const streamUrl = getFileStreamUrl({
+                    const thumbUrl = getFileThumbUrl({
                       scope: video.scope,
                       diskId: video.diskId,
                       relPath: video.relPath,
@@ -532,7 +432,11 @@ export const VideosApp: React.FC<VideosAppProps> = ({ launchContext }) => {
                         className="group flex flex-col gap-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:focus-visible:ring-accent rounded-xl p-1"
                       >
                         <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-900">
-                          <VideoThumbnail streamUrl={streamUrl} title={video.name} />
+                          <MediaThumb
+                            src={thumbUrl}
+                            alt={video.name}
+                            fallback={<Film className="w-8 h-8 opacity-70" strokeWidth={1.5} />}
+                          />
                           <div className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
                             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-950 shadow">
                               <Play className="w-4 h-4 ml-0.5" />

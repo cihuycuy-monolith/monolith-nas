@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpLeft,
-  Check,
   ChevronRight,
   Copy,
   Download,
@@ -53,6 +52,9 @@ import { FolderPicker } from './FolderPicker';
 import { FilePreviewModal } from './FilePreviewModal';
 import { PopupMenu, type MenuItem } from './PopupMenu';
 import { ShareDialog } from './ShareDialog';
+import { FileVisual } from './FileVisual';
+import { ConflictDialog, type ConflictChoice } from './ConflictDialog';
+import { requestJobsPoll, useNotices } from '../../utils/activityStore';
 
 const FINDER_DRAG_MIME = 'application/x-monolith-finder-items';
 
@@ -131,13 +133,21 @@ export const FinderApp: React.FC<FinderAppProps> = ({
   const [trashLoading, setTrashLoading] = useState(false);
   const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
 
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  // Pilihan grid atau list diingat server per folder.
+  const [views, setViews] = useState<Record<string, 'list' | 'grid'>>({});
   const [sortBy, setSortBy] = useState<'name' | 'size' | 'modified' | 'type'>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [search, setSearch] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 640 : true));
 
   const [selected, setSelected] = useState<string[]>([]);
+  const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [conflict, setConflict] = useState<{ names: string[]; done: (choice: ConflictChoice | null) => void } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<string | null>(null);
+  const rightDownRef = useRef(false);
+  const handledContextRef = useRef(0);
+  const emptying = useNotices().some((n) => n.kind === 'empty' && n.state === 'running');
   const [dragActive, setDragActive] = useState(false);
   const [internalDragMode, setInternalDragMode] = useState<'move' | 'copy' | null>(null);
   const [dropTargetFolder, setDropTargetFolder] = useState<string | null>(null);
@@ -201,8 +211,8 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     }
   }, [isAdmin]);
 
-  const loadTrash = useCallback(async () => {
-    setTrashLoading(true);
+  const loadTrash = useCallback(async (quiet = false) => {
+    if (!quiet) setTrashLoading(true);
     try {
       const res = await apiRequest<{ items: TrashItem[] }>('/api/files/trash');
       setTrashItems(res.items || []);
@@ -224,20 +234,31 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     }
     try {
       const effectiveScope = isAdmin ? scope : 'personal';
-      const qs = new URLSearchParams({
-        scope: effectiveScope,
-        path: relPath,
-        search,
-        sortBy,
-        sortDir,
-      });
+      const query = search.trim();
+      const qs = new URLSearchParams({ scope: effectiveScope, path: relPath });
       if (effectiveScope === 'disk' && diskId) {
         qs.set('diskId', diskId);
       }
-      const res = await apiRequest<{ items: FileEntry[]; total: number }>(`/api/files/list?${qs.toString()}`);
+      let url: string;
+      if (query) {
+        qs.set('q', query);
+        qs.set('limit', '500');
+        url = `/api/files/search?${qs.toString()}`;
+      } else {
+        qs.set('sortBy', sortBy);
+        qs.set('sortDir', sortDir);
+        qs.set('limit', '500');
+        url = `/api/files/list?${qs.toString()}`;
+      }
+      const res = await apiRequest<{ items: FileEntry[] }>(url);
       if (request !== listRequestRef.current) return;
       setItems(res.items);
-      if (!quiet) setSelected([]);
+      if (quiet) {
+        const present = new Set(res.items.map((item) => item.relPath));
+        setSelected((prev) => (prev.every((p) => present.has(p)) ? prev : prev.filter((p) => present.has(p))));
+      } else {
+        setSelected([]);
+      }
     } catch (err: unknown) {
       if (!quiet) setError((err as Error).message || 'Failed to load directory.');
     } finally {
@@ -253,11 +274,11 @@ export const FinderApp: React.FC<FinderAppProps> = ({
 
   useEffect(() => {
     loadDisks(false);
-    loadTrash();
+    loadTrash(true);
     if (!isAdmin) return;
     const handleStorageChanged = () => {
       loadDisks(true);
-      if (activeView === 'files') loadDirectory();
+      if (activeView === 'files') loadDirectory(true);
     };
     window.addEventListener('monolith-storage-changed', handleStorageChanged);
     const timer = setInterval(() => loadDisks(false), 5000);
@@ -287,16 +308,16 @@ export const FinderApp: React.FC<FinderAppProps> = ({
 
   useEffect(() => {
     if (uploadRevision > 0) {
-      if (activeView === 'files') loadDirectory();
-      else loadTrash();
+      if (activeView === 'files') loadDirectory(true);
+      else loadTrash(true);
       if (isAdmin) loadDisks(false);
     }
   }, [uploadRevision, activeView, loadDirectory, loadTrash, loadDisks, isAdmin]);
 
   useEffect(() => {
     const onFilesChanged = () => {
-      if (activeView === 'files') loadDirectory();
-      else loadTrash();
+      if (activeView === 'files') loadDirectory(true);
+      else loadTrash(true);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Alt') setAltPressed(true);
@@ -316,6 +337,24 @@ export const FinderApp: React.FC<FinderAppProps> = ({
       window.removeEventListener('blur', onWindowBlur);
     };
   }, [activeView, loadDirectory, loadTrash]);
+
+  useEffect(() => {
+    setSearch('');
+  }, [scope, diskId, relPath]);
+
+  useEffect(() => {
+    apiRequest<{ views: Record<string, 'list' | 'grid'> }>('/api/files/views')
+      .then((res) => setViews((prev) => ({ ...res.views, ...prev })))
+      .catch(() => {});
+    rootRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const viewKey = `${scope === 'disk' && diskId ? `disk:${diskId}` : 'personal'}:${relPath}`;
+  const viewMode = views[viewKey] || 'list';
+  const setViewMode = (view: 'list' | 'grid') => {
+    setViews((prev) => ({ ...prev, [viewKey]: view }));
+    apiRequest('/api/files/views', { method: 'PUT', body: JSON.stringify({ key: viewKey, view }) }).catch(() => {});
+  };
 
   const activeDisk = isAdmin && scope === 'disk' ? disks.find((d) => d.id === diskId) || null : null;
 
@@ -352,16 +391,94 @@ export const FinderApp: React.FC<FinderAppProps> = ({
       return;
     }
     setError('');
-    onStartUpload?.({
-      scope: isAdmin ? scope : 'personal',
+    const target = {
+      scope: (isAdmin ? scope : 'personal') as FileScope,
       diskId: isAdmin ? diskId : undefined,
       diskLabel: activeDisk?.label,
       targetRelPath: relPath,
-      items: collected.items,
-      dirs: collected.dirs,
-      preFailures: collected.preFailures,
-      label: collected.label,
+    };
+    void (async () => {
+      const choice = await askConflicts(target.scope, target.diskId, target.targetRelPath, collected.items.map((i) => i.relativePath));
+      if (choice === null) return;
+      let files = collected.items;
+      if (choice.mode === 'skip') {
+        const taken = new Set(choice.existing);
+        files = files.filter((i) => !taken.has(i.relativePath));
+        if (files.length === 0 && collected.dirs.length === 0 && collected.preFailures.length === 0) return;
+      }
+      onStartUpload?.({
+        ...target,
+        items: files,
+        dirs: collected.dirs,
+        preFailures: collected.preFailures,
+        label: collected.label,
+        conflict: choice.mode === 'replace' ? 'replace' : undefined,
+      });
+    })();
+  };
+
+  // Nama yang sudah ada di tujuan; bila ada, pengguna memilih lewati, timpa, atau duplikat.
+  const askConflicts = async (
+    destScope: FileScope,
+    destDiskId: string | undefined,
+    destPath: string,
+    names: string[]
+  ): Promise<{ mode: ConflictChoice; existing: string[] } | null> => {
+    const existing: string[] = [];
+    try {
+      for (let i = 0; i < names.length; i += 400) {
+        const res = await apiRequest<{ existing: string[] }>('/api/files/conflicts', {
+          method: 'POST',
+          body: JSON.stringify({ destScope, destDiskId, destPath, items: names.slice(i, i + 400) }),
+        });
+        existing.push(...res.existing);
+      }
+    } catch (err: unknown) {
+      setError((err as Error).message);
+      return null;
+    }
+    if (existing.length === 0) return { mode: 'keep', existing };
+    const mode = await new Promise<ConflictChoice | null>((done) => setConflict({ names: existing, done }));
+    setConflict(null);
+    return mode === null ? null : { mode, existing };
+  };
+
+  // Salin atau pindah berjalan di belakang layar; kemajuannya muncul sebagai notifikasi.
+  const startTransfer = async (request: {
+    mode: 'copy' | 'move';
+    items: string[];
+    srcScope: FileScope;
+    srcDiskId?: string;
+    destScope: FileScope;
+    destDiskId?: string;
+    destPath: string;
+  }) => {
+    const parentOf = (rel: string) => rel.slice(0, Math.max(0, rel.lastIndexOf('/')));
+    const sameFolder =
+      request.srcScope === request.destScope &&
+      (request.srcDiskId || '') === (request.destDiskId || '') &&
+      request.items.every((rel) => parentOf(rel) === request.destPath);
+    let conflictMode: ConflictChoice = 'keep';
+    if (!sameFolder) {
+      const names = request.items.map((rel) => rel.slice(rel.lastIndexOf('/') + 1));
+      const choice = await askConflicts(request.destScope, request.destDiskId, request.destPath, names);
+      if (choice === null) return;
+      conflictMode = choice.mode;
+    }
+    setError('');
+    const pending = apiRequest('/api/files/transfer', {
+      method: 'POST',
+      body: JSON.stringify({ ...request, conflict: conflictMode }),
     });
+    window.setTimeout(requestJobsPoll, 150);
+    try {
+      await pending;
+    } catch (err: unknown) {
+      setError((err as Error).message || 'Transfer failed.');
+    }
+    requestJobsPoll();
+    await loadDirectory(true);
+    notifyAllFindersChanged();
   };
 
   const notifyAllFindersChanged = useCallback(() => {
@@ -441,52 +558,39 @@ export const FinderApp: React.FC<FinderAppProps> = ({
 
   const handleDelete = async (targetPaths: string[]) => {
     if (targetPaths.length === 0) return;
+    // Daftar langsung dirapikan; pemindahan ke Trash berlanjut di belakang layar.
+    const removed = new Set(targetPaths);
+    setItems((prev) => prev.filter((item) => !removed.has(item.relPath)));
+    setSelected([]);
+    const pending = apiRequest('/api/files/delete', {
+      method: 'POST',
+      body: JSON.stringify({ scope, diskId, items: targetPaths }),
+    });
+    window.setTimeout(requestJobsPoll, 150);
     try {
-      await apiRequest('/api/files/delete', {
-        method: 'POST',
-        body: JSON.stringify({
-          scope,
-          diskId,
-          items: targetPaths,
-        }),
-      });
-      await Promise.all([loadDirectory(), loadTrash()]);
-      notifyAllFindersChanged();
+      await pending;
     } catch (err: unknown) {
       setError((err as Error).message);
     }
+    requestJobsPoll();
+    await Promise.all([loadDirectory(true), loadTrash(true)]);
+    notifyAllFindersChanged();
   };
 
-  const handleTransfer = async (e: React.FormEvent) => {
+  const handleTransfer = (e: React.FormEvent) => {
     e.preventDefault();
     if (selected.length === 0) return;
-    let destScope: FileScope = 'personal';
-    let destDiskId: string | undefined;
-
-    if (transferTargetKey.startsWith('disk:')) {
-      destScope = 'disk';
-      destDiskId = transferTargetKey.slice(5);
-    }
-
-    try {
-      await apiRequest('/api/files/transfer', {
-        method: 'POST',
-        body: JSON.stringify({
-          mode: transferMode,
-          items: selected,
-          srcScope: scope,
-          srcDiskId: diskId,
-          destScope,
-          destDiskId,
-          destPath: transferPath,
-        }),
-      });
-      setModalMode(null);
-      await loadDirectory();
-      notifyAllFindersChanged();
-    } catch (err: unknown) {
-      setError((err as Error).message);
-    }
+    const toDisk = transferTargetKey.startsWith('disk:');
+    setModalMode(null);
+    void startTransfer({
+      mode: transferMode,
+      items: selected,
+      srcScope: scope,
+      srcDiskId: diskId,
+      destScope: toDisk ? 'disk' : 'personal',
+      destDiskId: toDisk ? transferTargetKey.slice(5) : undefined,
+      destPath: transferPath,
+    });
   };
 
   const handleRestoreTrash = async (id: string) => {
@@ -516,14 +620,17 @@ export const FinderApp: React.FC<FinderAppProps> = ({
 
   const handleEmptyTrash = async () => {
     setError('');
+    setConfirmEmptyTrash(false);
+    const pending = apiRequest('/api/files/trash/empty', { method: 'POST', body: JSON.stringify({}) });
+    window.setTimeout(requestJobsPoll, 150);
     try {
-      await apiRequest('/api/files/trash/empty', { method: 'POST', body: JSON.stringify({}) });
-      setConfirmEmptyTrash(false);
-      await loadTrash();
-      notifyAllFindersChanged();
+      await pending;
     } catch (err: unknown) {
       setError((err as Error).message);
     }
+    requestJobsPoll();
+    await loadTrash(true);
+    notifyAllFindersChanged();
   };
 
   const resolveInternalDragPayload = (dt: DataTransfer | null): InternalFinderDragPayload | null => {
@@ -567,25 +674,15 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     if (mode === 'move' && sameScope && payload.sourceRelDir === destRelDir) {
       return;
     }
-    setError('');
-    try {
-      await apiRequest('/api/files/transfer', {
-        method: 'POST',
-        body: JSON.stringify({
-          mode,
-          items: payload.items,
-          srcScope: payload.scope,
-          srcDiskId: payload.diskId,
-          destScope: isAdmin ? scope : 'personal',
-          destDiskId: isAdmin ? diskId : undefined,
-          destPath: destRelDir,
-        }),
-      });
-      await loadDirectory();
-      notifyAllFindersChanged();
-    } catch (err: unknown) {
-      setError((err as Error).message || 'Transfer failed.');
-    }
+    await startTransfer({
+      mode,
+      items: payload.items,
+      srcScope: payload.scope,
+      srcDiskId: payload.diskId,
+      destScope: isAdmin ? scope : 'personal',
+      destDiskId: isAdmin ? diskId : undefined,
+      destPath: destRelDir,
+    });
   };
 
   const handleEntryDragStart = (e: React.DragEvent, entry: FileEntry) => {
@@ -623,10 +720,105 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     setDropTargetFolder(null);
   };
 
-  const toggleSelect = (entry: FileEntry) => {
-    setSelected((prev) =>
-      prev.includes(entry.relPath) ? prev.filter((p) => p !== entry.relPath) : [...prev, entry.relPath]
-    );
+  const touch = () => window.matchMedia('(pointer: coarse)').matches;
+
+  const clickEntry = (e: React.MouseEvent, entry: FileEntry) => {
+    e.stopPropagation();
+    if (touch()) {
+      openEntry(entry);
+      return;
+    }
+    if (e.shiftKey && anchorRef.current) {
+      const order = items.map((i) => i.relPath);
+      const a = order.indexOf(anchorRef.current);
+      const b = order.indexOf(entry.relPath);
+      if (a >= 0 && b >= 0) {
+        setSelected(order.slice(Math.min(a, b), Math.max(a, b) + 1));
+        return;
+      }
+    }
+    anchorRef.current = entry.relPath;
+    if (e.ctrlKey || e.metaKey) {
+      setSelected((prev) => (prev.includes(entry.relPath) ? prev.filter((p) => p !== entry.relPath) : [...prev, entry.relPath]));
+    } else {
+      setSelected([entry.relPath]);
+    }
+  };
+
+  // Blok: tahan tombol kanan (atau kiri di ruang kosong) lalu geser.
+  const startMarquee = (e: React.MouseEvent<HTMLDivElement>) => {
+    const button = e.button;
+    const onItem = (e.target as HTMLElement).closest('[data-finder-item]');
+    if (button !== 0 && button !== 2) return;
+    if (button === 0 && (onItem || (e.target as HTMLElement).closest('button, a, input, th'))) return;
+    const body = e.currentTarget;
+    const start = { x: e.clientX, y: e.clientY };
+    const additive = e.ctrlKey || e.metaKey ? selected : [];
+    const targetPath = onItem?.getAttribute('data-finder-item') ?? null;
+    let dragged = false;
+    if (button === 2) rightDownRef.current = true;
+    rootRef.current?.focus({ preventScroll: true });
+
+    const move = (ev: MouseEvent) => {
+      if (!dragged && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
+      dragged = true;
+      ev.preventDefault();
+      const bounds = body.getBoundingClientRect();
+      const box = {
+        left: Math.max(bounds.left, Math.min(start.x, ev.clientX)),
+        top: Math.max(bounds.top, Math.min(start.y, ev.clientY)),
+        right: Math.min(bounds.right, Math.max(start.x, ev.clientX)),
+        bottom: Math.min(bounds.bottom, Math.max(start.y, ev.clientY)),
+      };
+      setMarquee({ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top });
+      const hit: string[] = [];
+      body.querySelectorAll<HTMLElement>('[data-finder-item]').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) {
+          hit.push(el.getAttribute('data-finder-item') as string);
+        }
+      });
+      setSelected([...new Set([...additive, ...hit])]);
+    };
+    const up = (ev: MouseEvent) => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      setMarquee(null);
+      if (button === 2) {
+        rightDownRef.current = false;
+        handledContextRef.current = Date.now();
+        if (!dragged) {
+          const entry = items.find((i) => i.relPath === targetPath) || null;
+          if (entry) {
+            if (!selected.includes(entry.relPath)) setSelected([entry.relPath]);
+          } else {
+            setSelected([]);
+          }
+          setMenu({ x: ev.clientX, y: ev.clientY, entry });
+        }
+      } else if (!dragged && !additive.length) {
+        setSelected([]);
+      }
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    if (button === 0) e.preventDefault();
+  };
+
+  const onKeyDownInFinder = (e: React.KeyboardEvent) => {
+    const tag = (e.target as HTMLElement).tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || activeView !== 'files' || modalMode) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      setSelected(items.map((i) => i.relPath));
+    } else if (e.key === 'Escape') {
+      setSelected([]);
+    } else if (e.key === 'Enter' && selected.length === 1) {
+      const entry = items.find((i) => i.relPath === selected[0]);
+      if (entry) openEntry(entry);
+    } else if (e.key === 'Delete' && canWrite && selected.length > 0 && !selectionHasPermanent) {
+      void handleDelete(selected);
+    }
   };
 
   const openFileItem = (entry: FileEntry) => {
@@ -650,16 +842,6 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     }
   };
 
-  const renderCategoryIcon = (entry: FileEntry) => {
-    const image = (name: string) => <img src={`/icons/${name}.png`} alt="" draggable={false} className="w-5 h-5 -m-0.5 shrink-0 object-contain" />;
-    if (entry.isDir) return image('folder');
-    if (/\.(txt|md|log|json|ya?ml|conf|ini|csv)$/i.test(entry.relPath)) return image('text_editor');
-    if (entry.category === 'image') return <FileText className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />;
-    if (entry.category === 'video') return <Film className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />;
-    if (entry.category === 'audio') return <Music className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />;
-    return image('file');
-  };
-
   const selectedEntries = items.filter((i) => selected.includes(i.relPath));
   const selectionHasPermanent = selectedEntries.some((i) => i.isPermanent);
   const breadcrumbs = getBreadcrumbs(relPath);
@@ -677,6 +859,8 @@ export const FinderApp: React.FC<FinderAppProps> = ({
   const openContextMenu = (e: React.MouseEvent, entry: FileEntry) => {
     e.preventDefault();
     e.stopPropagation();
+    // Klik kanan dengan mouse ditangani saat tombol dilepas (bisa jadi sedang memblok).
+    if (rightDownRef.current || Date.now() - handledContextRef.current < 400) return;
     if (!selected.includes(entry.relPath)) setSelected([entry.relPath]);
     setMenu({ x: e.clientX, y: e.clientY, entry });
   };
@@ -711,6 +895,19 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     const movable = canWrite && !selectionHasPermanent;
     const list: MenuItem[] = [];
     if (!many) list.push({ label: t('finder.open'), onSelect: () => openEntry(entry) });
+    if (!many && !entry.isDir) {
+      list.push({
+        label: t('finder.download'),
+        testId: 'menu-download',
+        onSelect: () => {
+          const link = document.createElement('a');
+          link.href = getFileStreamUrl({ scope, diskId, relPath: entry.relPath, download: true });
+          link.download = entry.name;
+          link.click();
+          onRecordDownload?.({ name: entry.name, scope, diskId, diskLabel: activeDisk?.label, relPath: entry.relPath, sizeBytes: entry.sizeBytes });
+        },
+      });
+    }
     list.push({ label: t('finder.copyTo'), testId: 'menu-copy', onSelect: () => openTransfer('copy') });
     if (movable) {
       list.push({ label: t('finder.moveTo'), testId: 'menu-move', onSelect: () => openTransfer('move') });
@@ -743,6 +940,10 @@ export const FinderApp: React.FC<FinderAppProps> = ({
       { label: t('finder.viewList'), testId: 'menu-view-list', checked: viewMode === 'list', onSelect: () => setViewMode('list') },
       { label: t('finder.viewGrid'), testId: 'menu-view-grid', checked: viewMode === 'grid', onSelect: () => setViewMode('grid') },
     ];
+    const picked = items.find((i) => selected.includes(i.relPath));
+    if (picked) {
+      list.push('separator', ...contextItems(picked));
+    }
     if (onOpenNewWindow) {
       list.push('separator', { label: t('finder.newWindow'), testId: 'finder-new-window-btn', onSelect: onOpenNewWindow });
     }
@@ -783,9 +984,12 @@ export const FinderApp: React.FC<FinderAppProps> = ({
 
   return (
     <div
+      ref={rootRef}
+      tabIndex={-1}
+      onKeyDown={onKeyDownInFinder}
       data-testid="finder-window-root"
       data-finder-window-id={effectiveWindowId}
-      className="relative flex h-full w-full overflow-hidden bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
+      className="outline-none relative flex h-full w-full overflow-hidden bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
       onDragOver={(e) => {
         if (activeView !== 'files' || !canWrite) return;
         const internal = hasInternalFinderDrag(e.dataTransfer);
@@ -1062,7 +1266,8 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmEmptyTrash(true)}
-                  className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  disabled={emptying}
+                  className="disabled:opacity-40 monolith-btn inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   <TrashEmptyIcon className="w-3.5 h-3.5" />
                   {t('finder.emptyTrash')}
@@ -1254,56 +1459,6 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               </div>
             </div>
 
-            {/* Selection Action Bar */}
-            {selected.length > 0 && (
-              <div className="flex items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 px-4 py-2 text-xs">
-                <span className="font-medium tabular-nums">{t('finder.selected', { count: selected.length })}</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTransferMode('copy');
-                      setTransferTargetKey('personal');
-                      setTransferPath('');
-                      setModalMode('transfer');
-                    }}
-                    className="monolith-btn inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2.5 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800"
-                  >
-                    <Copy className="w-3 h-3" />
-                    {t('finder.copyTo')}
-                  </button>
-                  {canWrite && !selectionHasPermanent && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTransferMode('move');
-                          setTransferTargetKey('personal');
-                          setTransferPath('');
-                          setModalMode('transfer');
-                        }}
-                        className="monolith-btn inline-flex items-center gap-1 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2.5 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800"
-                      >
-                        <Move className="w-3 h-3" />
-                        {t('finder.moveTo')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(selected)}
-                        className="monolith-accent inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        {t('finder.delete')}
-                      </button>
-                    </>
-                  )}
-                  <button type="button" onClick={() => setSelected([])} className="px-2 py-1 text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
-                    {t('finder.clear')}
-                  </button>
-                </div>
-              </div>
-            )}
-
             {error && (
               <div role="alert" className="flex items-center justify-between border-b border-neutral-300 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 px-4 py-2 text-xs">
                 <span>{error}</span>
@@ -1323,7 +1478,18 @@ export const FinderApp: React.FC<FinderAppProps> = ({
             )}
 
             {/* Directory Body */}
-            <div ref={directoryBodyRef} className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-3">
+            <div
+              ref={directoryBodyRef}
+              data-testid="finder-body"
+              onMouseDown={startMarquee}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                if (rightDownRef.current || Date.now() - handledContextRef.current < 400) return;
+                setSelected([]);
+                setMenu({ x: e.clientX, y: e.clientY, entry: null });
+              }}
+              className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 select-none"
+            >
               {loading ? (
                 <div className="space-y-2 p-2">
                   {[1, 2, 3, 4].map((n) => (
@@ -1333,7 +1499,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               ) : items.length === 0 ? (
                 <div className="flex h-full min-h-[240px] flex-col items-center justify-center text-center p-6">
                   <Folder className="w-10 h-10 text-neutral-300 dark:text-neutral-700 mb-3" strokeWidth={1.5} />
-                  <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">{t('finder.emptyFolder')}</p>
+                  <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">{search.trim() ? t('finder.noResults') : t('finder.emptyFolder')}</p>
                   <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 mb-4">
                     {canWrite
                       ? t('finder.emptyFolderWritable')
@@ -1375,20 +1541,10 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
-                      <th className="w-8 py-2 pl-2">
-                        <input
-                          type="checkbox"
-                          aria-label="Select all items"
-                          checked={selected.length === items.length && items.length > 0}
-                          onChange={(e) => setSelected(e.target.checked ? items.map((i) => i.relPath) : [])}
-                          className="rounded border-neutral-400 accent-accent dark:accent-accent cursor-pointer"
-                        />
-                      </th>
                       {sortHeader('name', t('finder.colName'))}
                       {sortHeader('type', t('finder.colKind'), 'hidden sm:table-cell')}
                       {sortHeader('size', t('finder.colSize'), 'hidden md:table-cell', true)}
                       {sortHeader('modified', t('finder.colModified'), 'hidden lg:table-cell', true)}
-                      <th className="py-2 pr-2 text-right font-medium">{t('finder.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1404,6 +1560,8 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           data-finder-dir={entry.isDir ? 'true' : 'false'}
                           data-finder-highlighted={isHighlighted ? 'true' : 'false'}
                           draggable={canDragEntry}
+                          onClick={(e) => clickEntry(e, entry)}
+                          onDoubleClick={() => openEntry(entry)}
                           onContextMenu={(e) => openContextMenu(e, entry)}
                           onDragStart={(e) => handleEntryDragStart(e, entry)}
                           onDragEnd={handleEntryDragEnd}
@@ -1446,36 +1604,25 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                               : isHighlighted
                                 ? 'bg-neutral-100 dark:bg-neutral-900 ring-2 ring-inset ring-accent dark:ring-accent'
                                 : isSel
-                                  ? 'bg-neutral-100 dark:bg-neutral-900'
+                                  ? 'bg-accent/15 dark:bg-accent/30'
                                   : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/60'
                           }`}
                         >
-                          <td className="py-2 pl-2">
-                            <input
-                              type="checkbox"
-                              aria-label={`Select ${entry.name}`}
-                              checked={isSel}
-                              onChange={() => toggleSelect(entry)}
-                              className="rounded border-neutral-400 accent-accent dark:accent-accent cursor-pointer"
-                            />
-                          </td>
-                          <td className="py-2 pr-3 max-w-[240px]">
-                            <button
-                              type="button"
-                              onClick={() => openEntry(entry)}
-                              className="flex items-center gap-2.5 text-left font-medium text-neutral-900 dark:text-neutral-100 hover:underline truncate max-w-full"
-                            >
-                              {renderCategoryIcon(entry)}
-                              <span className="truncate">{entry.name}</span>
+                          <td className="py-1.5 pl-2 pr-3 max-w-[280px]">
+                            <span className="flex max-w-full items-center gap-2.5 font-medium">
+                              <FileVisual entry={entry} scope={scope} diskId={diskId} />
+                              <span className="min-w-0">
+                                <span className="block truncate">{entry.name}</span>
+                                {search.trim() && (
+                                  <span className="block truncate text-[10px] font-normal opacity-60">{entry.parentRelPath || rootDisplayLabel}</span>
+                                )}
+                              </span>
                               {entry.isPermanent && (
-                                <span
-                                  title={t('finder.homeFolderKind')}
-                                  className="inline-flex items-center text-neutral-400 dark:text-neutral-500 shrink-0"
-                                >
+                                <span title={t('finder.homeFolderKind')} className="inline-flex shrink-0 items-center opacity-50">
                                   <Lock className="w-3 h-3" />
                                 </span>
                               )}
-                            </button>
+                            </span>
                           </td>
                           <td className="py-2 text-neutral-500 dark:text-neutral-400 capitalize hidden sm:table-cell">
                             {entry.isPermanent
@@ -1492,84 +1639,13 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                           <td className="py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400 hidden lg:table-cell">
                             {formatRelativeTime(entry.modifiedAt)}
                           </td>
-                          <td className="py-2 pr-2 text-right">
-                            <div className="inline-flex items-center gap-1">
-                              {!entry.isDir && (
-                                <>
-                                  <button
-                                    type="button"
-                                    aria-label={`Preview ${entry.name}`}
-                                    onClick={() => openFileItem(entry)}
-                                    className="p-1.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800"
-                                  >
-                                    <Eye className="w-3.5 h-3.5" />
-                                  </button>
-                                  <a
-                                    href={getFileStreamUrl({
-                                      scope,
-                                      diskId,
-                                      relPath: entry.relPath,
-                                      download: true,
-                                    })}
-                                    download={entry.name}
-                                    aria-label={`Download ${entry.name}`}
-                                    onClick={() =>
-                                      onRecordDownload?.({
-                                        name: entry.name,
-                                        scope,
-                                        diskId,
-                                        diskLabel: activeDisk?.label,
-                                        relPath: entry.relPath,
-                                        sizeBytes: entry.sizeBytes,
-                                      })
-                                    }
-                                    className="p-1.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800"
-                                  >
-                                    <Download className="w-3.5 h-3.5" />
-                                  </a>
-                                </>
-                              )}
-                              <button
-                                type="button"
-                                aria-label={`Properties of ${entry.name}`}
-                                onClick={() => setInfoItem(entry)}
-                                className="p-1.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800"
-                              >
-                                <Info className="w-3.5 h-3.5" />
-                              </button>
-                              {canWrite && !entry.isPermanent && (
-                                <>
-                                  <button
-                                    type="button"
-                                    aria-label={`Rename ${entry.name}`}
-                                    onClick={() => {
-                                      setRenameTarget(entry);
-                                      setModalInput(entry.name);
-                                      setModalMode('rename');
-                                    }}
-                                    className="p-1.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label={`Delete ${entry.name}`}
-                                    onClick={() => handleDelete([entry.relPath])}
-                                    className="p-1.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(118px,1fr))] content-start gap-x-2 gap-y-4">
                   {items.map((entry) => {
                     const isSel = selected.includes(entry.relPath);
                     const isHighlighted = highlightedRelPath === entry.relPath;
@@ -1582,6 +1658,8 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                         data-finder-dir={entry.isDir ? 'true' : 'false'}
                         data-finder-highlighted={isHighlighted ? 'true' : 'false'}
                         draggable={canDragEntry}
+                        onClick={(e) => clickEntry(e, entry)}
+                        onDoubleClick={() => openEntry(entry)}
                         onContextMenu={(e) => openContextMenu(e, entry)}
                         onDragStart={(e) => handleEntryDragStart(e, entry)}
                         onDragEnd={handleEntryDragEnd}
@@ -1618,73 +1696,26 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                             await executeInternalDropTransfer(payload, entry.relPath, mode);
                           }
                         }}
-                        className={`group relative flex flex-col justify-between rounded-xl border p-3 transition-colors ${
-                          isFolderDropTarget
-                            ? 'border-accent dark:border-accent bg-neutral-200/80 dark:bg-neutral-800/80 ring-2 ring-accent dark:ring-accent'
-                            : isHighlighted
-                              ? 'border-accent dark:border-accent bg-neutral-100 dark:bg-neutral-900 ring-2 ring-accent dark:ring-accent'
-                              : isSel
-                                ? 'border-accent dark:border-accent bg-neutral-100 dark:bg-neutral-900'
-                                : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900/50'
-                        }`}
+                        title={entry.isDir ? entry.name : `${entry.name} · ${sizeLabel(entry)}`}
+                        className="flex flex-col items-center gap-1 self-start text-center"
                       >
-                        <div className="flex items-start justify-between mb-3">
-                          <button
-                            type="button"
-                            aria-label={`Select ${entry.name}`}
-                            onClick={() => toggleSelect(entry)}
-                            className={`flex h-5 w-5 items-center justify-center rounded border text-[10px] ${
-                              isSel
-                                ? 'monolith-accent'
-                                : 'border-neutral-300 dark:border-neutral-700'
-                            }`}
-                          >
-                            {isSel && <Check className="w-3 h-3" />}
-                          </button>
-                          {entry.isPermanent ? (
-                            <span
-                              title={t('finder.homeFolderKind')}
-                              className="p-1 text-neutral-400 dark:text-neutral-500"
-                            >
-                              <Lock className="w-3.5 h-3.5" />
-                            </span>
-                          ) : (
-                            canWrite && (
-                              <button
-                                type="button"
-                                aria-label={`Delete ${entry.name}`}
-                                onClick={() => handleDelete([entry.relPath])}
-                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-opacity"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => openEntry(entry)}
-                          className="flex flex-col items-center text-center gap-2 py-2"
+                        <span
+                          className={`flex items-end justify-center rounded-lg p-1 ${
+                            isFolderDropTarget || isHighlighted ? 'ring-2 ring-accent bg-accent/10' : isSel ? 'bg-black/10 dark:bg-white/15' : ''
+                          }`}
                         >
-                          {entry.category === 'image' ? (
-                            <img
-                              src={getFileStreamUrl({ scope, diskId, relPath: entry.relPath })}
-                              alt={entry.name}
-                              draggable={false}
-                              referrerPolicy="no-referrer"
-                              className="h-16 w-full rounded-lg object-cover bg-neutral-200 dark:bg-neutral-800"
-                            />
-                          ) : (
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 dark:bg-neutral-800">
-                              {renderCategoryIcon(entry)}
-                            </div>
-                          )}
-                          <span className="w-full truncate text-xs font-medium">{entry.name}</span>
-                          <span className="text-[11px] text-neutral-500 tabular-nums">
-                            {entry.isPermanent ? `${t('finder.protected')} · ${sizeLabel(entry)}` : sizeLabel(entry)}
-                          </span>
-                        </button>
+                          <FileVisual entry={entry} scope={scope} diskId={diskId} large />
+                        </span>
+                        <span
+                          className={`line-clamp-2 max-w-full break-words rounded px-1.5 text-xs leading-snug ${
+                            isSel ? 'bg-accent text-white' : ''
+                          }`}
+                        >
+                          {entry.name}
+                        </span>
+                        {search.trim() && (
+                          <span className="max-w-full truncate text-[10px] text-neutral-500">{entry.parentRelPath || rootDisplayLabel}</span>
+                        )}
                       </div>
                     );
                   })}
@@ -1728,6 +1759,14 @@ export const FinderApp: React.FC<FinderAppProps> = ({
           </div>
         </div>
       )}
+
+      {marquee &&
+        createPortal(
+          <div aria-hidden="true" style={marquee} className="pointer-events-none fixed z-[1080] border border-accent bg-accent/15" />,
+          document.body
+        )}
+
+      {conflict && <ConflictDialog names={conflict.names} onChoose={conflict.done} />}
 
       {/* Properties Modal */}
       {infoItem &&
@@ -1948,6 +1987,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
                     setTransferPath(folder);
                   }}
                   excluded={{ location: sourceKey, paths: selected }}
+                  allowCreate
                 />
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => setModalMode(null)} className="rounded-lg px-3 py-1.5 text-xs">

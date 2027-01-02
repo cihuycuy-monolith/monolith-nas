@@ -46,6 +46,7 @@ import { UserAvatar } from '../UserAvatar';
 import { AppsSection } from './AppsSection';
 import { StorageApp } from './StorageApp';
 import { UserAdministrationPanel } from './UsersApp';
+import { allowNotice, publishNotice, removeNotice } from '../../utils/activityStore';
 
 interface SettingsAppProps {
   user: SafeUser;
@@ -134,7 +135,23 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
   const [updateAuthError, setUpdateAuthError] = useState('');
   const [verifyingUpdatePassword, setVerifyingUpdatePassword] = useState(false);
   const [updatingSystem, setUpdatingSystem] = useState(false);
-  const [updateProgress, setUpdateProgress] = useState<SystemUpdateStatus | null>(null);
+  const [updateProgress, setUpdateState] = useState<SystemUpdateStatus | null>(null);
+  // Kemajuan pembaruan juga menjadi notifikasi, tetap berjalan walau Settings ditutup.
+  const updateRef = useRef<SystemUpdateStatus | null>(null);
+  const setUpdateProgress = (next: SystemUpdateStatus | null | ((prev: SystemUpdateStatus | null) => SystemUpdateStatus | null)) => {
+    const value = typeof next === 'function' ? next(updateRef.current) : next;
+    updateRef.current = value;
+    setUpdateState(value);
+    if (!value || value.status === 'idle') return;
+    publishNotice({
+      id: 'system-update',
+      kind: 'update',
+      title: t('notif.update'),
+      subtitle: value.message,
+      percent: value.progress,
+      state: value.status === 'running' ? 'running' : value.status === 'completed' ? 'done' : 'failed',
+    });
+  };
 
   const wallInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -1103,7 +1120,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">{t('settings.debianInstaller')}</p>
                   <p className="text-[11px] text-neutral-500 mt-0.5 truncate">
-                    {`Monolith-v${sysInfo.version || '1.3.2'}.monas`}
+                    {`Monolith-v${sysInfo.version || '1.3.3'}.monas`}
                   </p>
                 </div>
                 <button
@@ -1111,7 +1128,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   disabled={downloadingInstaller}
                   data-testid="update-download-installer"
                   onClick={() => {
-                    const filename = `Monolith-v${sysInfo.version || '1.3.2'}.monas`;
+                    const filename = `Monolith-v${sysInfo.version || '1.3.3'}.monas`;
                     setErrorMsg('');
                     setDownloadingInstaller(true);
                     downloadVerifiedFile('/download/monolith-nas-update.monas', filename)
@@ -1147,9 +1164,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                     <div
                       data-testid="system-update-progress-bar"
                       className={`h-full rounded-full transition-[width] duration-300 ${
-                        isFailed
-                          ? 'bg-neutral-500 dark:bg-neutral-500'
-                          : 'monolith-accent'
+                        isFailed ? 'monolith-accent opacity-50' : 'monolith-accent'
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -1193,7 +1208,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
         )}
 
         {section === 'about' && (() => {
-          const activeVersion = sysInfo?.version || '1.3.2';
+          const activeVersion = sysInfo?.version || '1.3.3';
           const monasPackageFilename = `Monolith-v${activeVersion}.monas`;
           return (
           <div className="space-y-4 max-w-xl">
@@ -1210,7 +1225,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 MonolithOS Granite
               </h2>
               <p className="mt-1 text-xs font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
-                v{activeVersion}
+                v{activeVersion} Beta
               </p>
               <p className="mt-3 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400 max-w-md">
                 {t('settings.aboutDesc')}
@@ -1312,6 +1327,8 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   setShowUpdateModal(false);
                   setUpdateAdminPassword('');
                   setUpdateAuthError('');
+                  removeNotice('system-update');
+                  allowNotice('system-update');
                   setUpdateProgress({
                     status: 'running',
                     phase: 'uploading',

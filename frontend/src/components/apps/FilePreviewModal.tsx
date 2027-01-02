@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, FileText, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { DownloadActivityPayload, FileEntry } from '../../types/monolith';
 import { getFileStreamUrl } from '../../utils/api';
 import { formatBytes } from '../../utils/format';
+import { usePersistentVolume } from '../../utils/mediaVolume';
 
 interface FilePreviewModalProps {
   file: FileEntry;
@@ -20,14 +21,21 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
     scope: file.scope,
     diskId: file.diskId,
     relPath: file.relPath,
+    ownerUserId: file.ownerUserId,
     download: false,
   });
   const downloadUrl = getFileStreamUrl({
     scope: file.scope,
     diskId: file.diskId,
     relPath: file.relPath,
+    ownerUserId: file.ownerUserId,
     download: true,
   });
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const videoVolume = usePersistentVolume('monolith.videos.volume', 1, videoRef);
+  const audioVolume = usePersistentVolume('monolith.music.volume', 0.9, audioRef);
 
   const ext = file.extension.toLowerCase();
   // The server converts formats the browser cannot read (TIFF, HEIC, RAW, WMA, ...).
@@ -90,6 +98,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
                   name: file.name,
                   scope: file.scope,
                   diskId: file.diskId,
+                  diskLabel: file.diskLabel,
                   relPath: file.relPath,
                   sizeBytes: file.sizeBytes,
                 })
@@ -121,13 +130,26 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
           )}
 
           {isVideo && (
-            <video src={streamUrl} controls autoPlay className="max-h-full max-w-full rounded-lg bg-black shadow-lg" />
+            <video
+              ref={videoVolume.attach}
+              onVolumeChange={videoVolume.onVolumeChange}
+              src={streamUrl}
+              controls
+              autoPlay
+              className="max-h-full max-w-full rounded-lg bg-black shadow-lg"
+            />
           )}
 
           {isAudio && (
             <div className="w-full max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 text-center shadow">
               <p className="text-sm font-semibold mb-4 truncate">{file.name}</p>
-              <audio src={streamUrl} controls className="w-full" />
+              <audio
+                ref={audioVolume.attach}
+                onVolumeChange={audioVolume.onVolumeChange}
+                src={streamUrl}
+                controls
+                className="w-full"
+              />
             </div>
           )}
 
@@ -170,6 +192,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, onClos
                     name: file.name,
                     scope: file.scope,
                     diskId: file.diskId,
+                    diskLabel: file.diskLabel,
                     relPath: file.relPath,
                     sizeBytes: file.sizeBytes,
                   })

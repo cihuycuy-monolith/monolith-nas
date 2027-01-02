@@ -37,7 +37,7 @@ PASSWORD, NEW_PASSWORD = "rahasia-uji-1", "rahasia-uji-2"
 MENU = r"listed IP Address\."  # baris penutup layar konsol
 # ISO rilis sebelumnya, untuk menguji pembaruan .monas dari pemasangan yang sudah ada.
 OLD_ISO = os.environ.get("OLD_ISO", "")
-OLD_MENU = MENU  # rilis sebelumnya (1.3.1) memakai layar konsol yang sama
+OLD_MENU = MENU  # rilis sebelumnya (1.3.2) memakai layar konsol yang sama
 
 QEMU = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "2", "-m", "3072",
         "-display", "none", "-vga", "std", "-no-reboot"]
@@ -748,6 +748,42 @@ def check_sharing(browser):
     print("  berbagi SMB: beres", flush=True)
 
 
+def check_files_133(browser):
+    """Salin/pindah di latar belakang, nama sama, pencarian, thumbnail video, dan Empty Trash."""
+    def names(query):
+        return sorted(i["name"] for i in browser.api(f"/api/files/{query}")["items"])
+
+    browser.api("/api/files/folder", {"parentPath": "Documents", "name": "tujuan"}, 201)
+    move = {"items": ["Documents/film.mkv"], "mode": "copy", "destPath": "Documents/tujuan"}
+
+    def copied(count):
+        return eventually("salinan selesai", lambda: len(names("list?path=Documents/tujuan")) == count)
+
+    def transfer(**extra):
+        status, _, text = browser.request("https://127.0.0.1:18443/api/files/transfer", {**move, **extra})
+        assert status in (200, 202), f"salin: {status} {text[:200]}"
+
+    transfer()
+    copied(1)
+    existing = browser.api("/api/files/conflicts", {"destPath": "Documents/tujuan", "items": ["film.mkv", "x"]})
+    assert existing["existing"] == ["film.mkv"], existing
+    transfer(conflict="keep")
+    copied(2)
+    assert browser.api("/api/jobs")["jobs"], "pekerjaan tidak tercatat"
+    assert names("search?path=Documents&q=film").count("film.mkv") >= 2, "pencarian tidak menembus subfolder"
+    status, headers, text = browser.request("https://127.0.0.1:18443/api/files/thumb?path=Documents/film.mkv", timeout=120)
+    assert status == 200 and headers["Content-Type"] == "image/jpeg", f"thumbnail video: {status} {text[:200]}"
+    browser.api("/api/files/views", {"key": "personal:Documents", "view": "grid"}, method="PUT")
+    assert browser.api("/api/files/views")["views"]["personal:Documents"] == "grid"
+    status, _, _ = browser.request("https://127.0.0.1:18443/api/files/delete", {"items": ["Documents/tujuan"]})
+    assert status in (200, 202), f"hapus: {status}"
+    eventually("masuk Trash", lambda: len(browser.api("/api/files/trash")["items"]) >= 1)
+    status, _, _ = browser.request("https://127.0.0.1:18443/api/files/trash/empty", {})
+    assert status in (200, 202), f"kosongkan: {status}"
+    eventually("Trash kosong", lambda: not browser.api("/api/files/trash")["items"])
+    print("  salin/timpa, cari, thumbnail, Trash: beres", flush=True)
+
+
 def upgrade():
     """Pasang rilis lama, pakai sebentar, lalu perbarui dengan .monas versi ini."""
     old = f"{WORK}/lama"
@@ -792,6 +828,7 @@ def upgrade():
         check_media(browser)
         print("  subtitle dan format foto/musik: beres", flush=True)
         check_sharing(browser)
+        check_files_133(browser)
         print("  daya:", json.dumps(browser.api("/api/activity/hardware"))[:600], flush=True)
 
         time.sleep(45)  # sistem baru ditetapkan sesudah 30 detik

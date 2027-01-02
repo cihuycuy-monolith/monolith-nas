@@ -1,11 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Box,
+  Briefcase,
   ChevronLeft,
+  Code2,
+  Database,
+  Film,
+  House,
+  LayoutGrid,
+  Network,
   RefreshCw,
   Search,
-  Store,
+  Sparkles,
   Trash2,
   Upload,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import { StoreDetail, StoreHome, StoreList } from './AppStoreViews';
 import { useI18n } from '../../i18n/I18nContext';
@@ -28,6 +38,23 @@ interface AppCenterAppProps {
 }
 
 type AppCenterTab = 'store' | 'sources';
+
+// Ikon untuk kategori toko bawaan; kategori lain memakai ikon kotak.
+const CATEGORY_ICONS: Record<string, React.ElementType> = {
+  ai: Sparkles,
+  developer: Code2,
+  finance: Wallet,
+  home: House,
+  media: Film,
+  networking: Network,
+  productivity: Briefcase,
+  social: Users,
+};
+
+const navClass = (active: boolean) =>
+  `flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+    active ? 'monolith-accent' : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
+  }`;
 
 export const AppCenterApp: React.FC<AppCenterAppProps> = ({
   user,
@@ -242,6 +269,15 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
     setSelectedId(item.id);
     setConfiguringApp(null);
     if (customize) openInstallConfig(item);
+  };
+
+  // Pindah dari sidebar (kategori atau pencarian) selalu mulai dari atas daftar.
+  const showStore = (category: string) => {
+    setTab('store');
+    setSelectedCategory(category);
+    closeDetail();
+    listScroll.current = 0;
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
   };
 
   const storeProps = {
@@ -459,57 +495,80 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
   );
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 select-none overflow-hidden">
-      {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 px-5 py-3.5 shrink-0">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <Store className="w-4 h-4 text-neutral-700 dark:text-neutral-300 shrink-0" />
-            <h1 className="text-sm font-semibold tracking-tight truncate">{t('app.app_center')}</h1>
-          </div>
-        </div>
+    <div className="@container h-full w-full overflow-hidden bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 select-none">
+      <div className="flex h-full flex-col @2xl:flex-row">
+        <aside
+          data-testid="appcenter-sidebar"
+          className="flex shrink-0 flex-col gap-2 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 p-2.5 @2xl:min-h-0 @2xl:w-52 @2xl:border-b-0 @2xl:border-r"
+        >
+          <h1 className="truncate px-3 pt-1 text-sm font-semibold tracking-tight">{t('app.app_center')}</h1>
 
-      </header>
-
-      {/* Sub-Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 px-5 py-2 shrink-0">
-        <div className="flex items-center gap-1">
-          {(
-            [
-              { id: 'store' as AppCenterTab, label: t('appCenter.storeTab') },
-              { id: 'sources' as AppCenterTab, label: t('appCenter.sourcesTab') },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              data-testid={`appcenter-tab-${item.id}`}
-              onClick={() => {
-                setTab(item.id);
-                closeDetail();
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                showStore(selectedCategory);
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                tab === item.id
-                  ? 'monolith-accent'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+              placeholder={t('appCenter.searchCatalog')}
+              aria-label={t('appCenter.searchCatalog')}
+              className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
+            />
+          </div>
 
-        <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
-          {dockerHealth
-            ? dockerHealth.available
-              ? `Docker · ${dockerHealth.mode === 'debian_helper' ? 'Ready' : dockerHealth.mode}`
-              : t('appCenter.dockerInactive')
-            : '...'}
-        </span>
-      </div>
+          <nav className="monolith-scrollbar flex gap-1 overflow-x-auto @2xl:min-h-0 @2xl:flex-1 @2xl:flex-col @2xl:overflow-x-hidden @2xl:overflow-y-auto">
+            {categories.map((cat) => {
+              const all = cat === 'all';
+              const Icon = all ? LayoutGrid : CATEGORY_ICONS[cat.toLowerCase()] || Box;
+              const active = tab === 'store' && selectedCategory === cat;
+              return (
+                <div key={cat} className="shrink-0">
+                  <button
+                    type="button"
+                    data-testid={all ? 'appcenter-tab-store' : `appcenter-category-${cat}`}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => showStore(cat)}
+                    className={navClass(active)}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{all ? t('appCenter.allCategories') : cat}</span>
+                  </button>
+                </div>
+              );
+            })}
+            <div className="shrink-0 @2xl:mt-auto @2xl:border-t @2xl:border-neutral-200 @2xl:pt-2 @2xl:dark:border-neutral-800">
+              <button
+                type="button"
+                data-testid="appcenter-tab-sources"
+                aria-current={tab === 'sources' ? 'page' : undefined}
+                onClick={() => {
+                  setTab('sources');
+                  closeDetail();
+                }}
+                className={navClass(tab === 'sources')}
+              >
+                <Database className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t('appCenter.sourcesTab')}</span>
+              </button>
+            </div>
+          </nav>
 
-      {/* Main Scroll Area */}
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto monolith-scrollbar p-5 space-y-4">
+          <p
+            data-testid="appcenter-docker-status"
+            className="shrink-0 break-words border-t border-neutral-200 dark:border-neutral-800 px-3 pt-2 text-[11px] font-mono text-neutral-500 dark:text-neutral-400"
+          >
+            {dockerHealth
+              ? dockerHealth.available
+                ? `Docker · ${dockerHealth.mode === 'debian_helper' ? 'Ready' : dockerHealth.mode}`
+                : t('appCenter.dockerInactive')
+              : '...'}
+          </p>
+        </aside>
+
+        {/* Main Scroll Area */}
+        <div ref={scrollRef} className="@container flex-1 min-h-0 min-w-0 overflow-y-auto monolith-scrollbar p-5 space-y-4">
         {actionError && (
           <div
             role="alert"
@@ -521,28 +580,6 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
         {actionMessage && (
           <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/60 px-3.5 py-2.5 text-xs text-neutral-800 dark:text-neutral-200">
             {actionMessage}
-          </div>
-        )}
-
-        {/* Active Install Progress Line */}
-        {activeJob && (
-          <div
-            data-testid="appcenter-install-progress"
-            className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/90 dark:bg-neutral-900/70 p-4 space-y-2"
-          >
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium truncate">{activeJob.message}</span>
-              <span className="font-mono tabular-nums font-semibold shrink-0">{activeJob.progress}%</span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-              <div
-                className="monolith-accent h-full rounded-full transition-[width] duration-300"
-                style={{ width: `${activeJob.progress}%` }}
-              />
-            </div>
-            {activeJob.error && (
-              <p className="text-[11px] text-neutral-600 dark:text-neutral-400">{activeJob.error}</p>
-            )}
           </div>
         )}
 
@@ -568,39 +605,10 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
 
         {tab === 'store' && !selectedApp && (
           <div className="space-y-5">
-            {/* Search & Category Filter */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('appCenter.searchCatalog')}
-                  className="w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
-                />
-              </div>
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                aria-label={t('appCenter.allCategories')}
-                className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
-              >
-                <option value="all">{t('appCenter.allCategories')}</option>
-                {categories
-                  .filter((c) => c !== 'all')
-                  .map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-              </select>
-            </div>
-
             {syncError && <p className="text-xs text-neutral-600 dark:text-neutral-400">{syncError}</p>}
 
             {loadingCatalog && catalogApps.length === 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3 gap-3.5">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <div key={n} className="h-20 rounded-2xl bg-neutral-100 dark:bg-neutral-900 animate-pulse" />
                 ))}
@@ -649,7 +657,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                   </div>
                 </div>
 
-                <form onSubmit={handleAddSourceUrl} className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto] gap-2">
+                <form onSubmit={handleAddSourceUrl} className="grid grid-cols-1 @xl:grid-cols-[180px_1fr_auto] gap-2">
                   <input
                     type="text"
                     required
@@ -679,7 +687,7 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
 
             <div className="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-2xl border border-neutral-200 dark:border-neutral-800">
               {sources.map((src) => (
-                <div key={src.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 text-xs">
+                <div key={src.id} className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-3 p-4 text-xs">
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold">{src.name}</span>
@@ -720,9 +728,8 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
-
-
     </div>
   );
 };

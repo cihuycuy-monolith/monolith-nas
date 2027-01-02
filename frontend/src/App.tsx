@@ -14,6 +14,9 @@ import { MobileShell } from './components/shells/MobileShell';
 import { TabletShell } from './components/shells/TabletShell';
 import { getAppById, getAppDisplayName, isDynamicAppId } from './config/apps';
 import { useDeviceMode } from './hooks/useDeviceMode';
+import { useServerActivity } from './hooks/useServerActivity';
+import { publishNotice, requestJobsPoll } from './utils/activityStore';
+import { formatBytes } from './utils/format';
 import { OfflineIndicator } from './hooks/usePWAInstall';
 import { I18nProvider } from './i18n/I18nContext';
 import { normalizeLanguageCode, translate } from './i18n/translations';
@@ -62,7 +65,7 @@ export default function App() {
   const [bootLoading, setBootLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [installerDownloadAvailable, setInstallerDownloadAvailable] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.3.2');
+  const [appVersion, setAppVersion] = useState('1.3.3');
   const [user, setUser] = useState<SafeUser | null>(null);
   const [systemName, setSystemName] = useState('MONOLITH');
   const [language, setLanguage] = useState<SystemLanguageCode>('en-US');
@@ -159,6 +162,27 @@ export default function App() {
       )
     );
   }, []);
+
+  useEffect(() => {
+    for (const job of uploadJobs) {
+      const download = job.direction === 'download';
+      const running = job.status === 'uploading';
+      publishNotice({
+        id: job.id,
+        kind: download ? 'download' : 'upload',
+        title: translate(languageRef.current, download ? 'notif.download' : 'notif.upload'),
+        subtitle: `${job.title} → ${job.destinationLabel}`,
+        percent: !running ? 100 : job.totalBytes > 0 ? Math.min(100, Math.round((job.uploadedBytes / job.totalBytes) * 100)) : null,
+        detail:
+          download && job.totalBytes === 0
+            ? undefined
+            : `${formatBytes(job.uploadedBytes)} / ${formatBytes(job.totalBytes)}${running && job.speedBytesPerSec > 0 ? ` · ${formatBytes(job.speedBytesPerSec)}/s` : ''}`,
+        state: running ? 'running' : job.status === 'completed' ? 'done' : 'failed',
+        failures: job.failures,
+        onCancel: running ? () => cancelUploadJob(job.id) : undefined,
+      });
+    }
+  }, [uploadJobs, cancelUploadJob]);
 
   const resolvePersonalRootLabel = () => {
     const cur = userRef.current;
@@ -344,6 +368,7 @@ export default function App() {
         if (payload.scope === 'disk' && payload.diskId) {
           qs.set('diskId', payload.diskId);
         }
+        if (payload.conflict) qs.set('conflict', payload.conflict);
         const uploadUrl = `/api/files/upload?${qs.toString()}`;
 
         let cursor = 0;
@@ -912,6 +937,11 @@ export default function App() {
     },
     [device.mode, openDesktopApp, handleTabletSelectPrimary, handleMobileSelectApp]
   );
+
+  useServerActivity(Boolean(user), user?.role === 'master_admin', language, () => {
+    window.dispatchEvent(new CustomEvent('monolith-files-changed'));
+    void refreshStorage();
+  });
 
   const renderAppContent = (appId: AppId, launchContext?: WindowState['launchContext'], windowId?: string) => {
     if (!user) return null;

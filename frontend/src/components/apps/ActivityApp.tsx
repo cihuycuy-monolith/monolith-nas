@@ -8,7 +8,6 @@ import {
   Cpu,
   HardDrive,
   MemoryStick,
-  RefreshCw,
   Search,
   Users,
   Wifi,
@@ -42,26 +41,36 @@ interface LiveSamplePoint {
 
 const MAX_LIVE_SAMPLES = 30;
 
-function buildSeriesPolyline(values: number[], width: number, height: number, maxVal: number): string {
+// Smooth monotone cubic path: curved like a spline, but never overshoots the samples.
+function buildSeriesPath(values: number[], width: number, height: number, maxVal: number): string {
   if (values.length === 0) return '';
   const safeMax = Math.max(1, maxVal);
   const padTop = 5;
   const padBottom = 4;
   const usableHeight = Math.max(8, height - padTop - padBottom);
-  if (values.length === 1) {
-    const ratio = Math.min(1, Math.max(0, values[0] / safeMax));
-    const y = Math.round((height - padBottom - ratio * usableHeight) * 10) / 10;
-    return `0,${y} ${width},${y}`;
+  const round = (n: number) => Math.round(n * 10) / 10;
+  const ys = values.map((v) => height - padBottom - Math.min(1, Math.max(0, v / safeMax)) * usableHeight);
+  if (ys.length === 1) return `M0,${round(ys[0])} L${width},${round(ys[0])}`;
+
+  const stepX = width / (ys.length - 1);
+  const slopes = ys.slice(1).map((y, i) => (y - ys[i]) / stepX);
+  const tangents = ys.map((_, i) => {
+    if (i === 0) return slopes[0];
+    if (i === ys.length - 1) return slopes[i - 1];
+    const a = slopes[i - 1];
+    const b = slopes[i];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+
+  let path = `M0,${round(ys[0])}`;
+  for (let i = 0; i < ys.length - 1; i += 1) {
+    const x = i * stepX;
+    const third = stepX / 3;
+    path += ` C${round(x + third)},${round(ys[i] + tangents[i] * third)}`;
+    path += ` ${round(x + stepX - third)},${round(ys[i + 1] - tangents[i + 1] * third)}`;
+    path += ` ${round(x + stepX)},${round(ys[i + 1])}`;
   }
-  const stepX = width / (values.length - 1);
-  return values
-    .map((v, i) => {
-      const x = Math.round(i * stepX * 10) / 10;
-      const ratio = Math.min(1, Math.max(0, v / safeMax));
-      const y = Math.round((height - padBottom - ratio * usableHeight) * 10) / 10;
-      return `${x},${y}`;
-    })
-    .join(' ');
+  return path;
 }
 
 function formatDurationShort(sec: number | null): string {
@@ -101,9 +110,9 @@ const MiniAreaChart: React.FC<MiniAreaChartProps> = ({
     return Math.max(10, ...all, 1);
   }, [maxVal, values, secondaryValues]);
 
-  const points = buildSeriesPolyline(values, width, height, computedMax);
-  const areaPoints = points ? `0,${height} ${points} ${width},${height}` : '';
-  const secondaryPoints = secondaryValues ? buildSeriesPolyline(secondaryValues, width, height, computedMax) : '';
+  const linePath = buildSeriesPath(values, width, height, computedMax);
+  const areaPath = linePath ? `${linePath} L${width},${height} L0,${height} Z` : '';
+  const secondaryPath = secondaryValues ? buildSeriesPath(secondaryValues, width, height, computedMax) : '';
 
   return (
     <svg
@@ -116,8 +125,8 @@ const MiniAreaChart: React.FC<MiniAreaChartProps> = ({
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.01" />
+          <stop offset="0%" style={{ stopColor: 'var(--color-accent)' }} stopOpacity="0.18" />
+          <stop offset="100%" style={{ stopColor: 'var(--color-accent)' }} stopOpacity="0.01" />
         </linearGradient>
       </defs>
       {[0.25, 0.5, 0.75].map((ratio) => {
@@ -137,35 +146,90 @@ const MiniAreaChart: React.FC<MiniAreaChartProps> = ({
           />
         );
       })}
-      {areaPoints && (
-        <polygon points={areaPoints} fill={`url(#${gradId})`} className="text-neutral-900 dark:text-white" />
-      )}
-      {points && (
-        <polyline
+      {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
+      {linePath && (
+        <path
+          d={linePath}
           fill="none"
-          stroke="currentColor"
+          style={{ stroke: 'var(--color-accent)' }}
           strokeWidth={1.75}
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
           strokeLinecap="round"
-          points={points}
-          className="text-neutral-900 dark:text-white"
         />
       )}
-      {secondaryPoints && (
-        <polyline
+      {secondaryPath && (
+        <path
+          d={secondaryPath}
           fill="none"
-          stroke="currentColor"
+          style={{ stroke: 'var(--color-accent)' }}
+          strokeOpacity={0.6}
           strokeWidth={1.5}
           vectorEffect="non-scaling-stroke"
           strokeDasharray="4 3"
           strokeLinejoin="round"
           strokeLinecap="round"
-          points={secondaryPoints}
-          className="text-neutral-500 dark:text-neutral-400"
         />
       )}
     </svg>
+  );
+};
+
+interface BatteryBarChartProps {
+  values: Array<number | null>;
+  slots: number;
+  height?: number;
+  ariaLabel: string;
+}
+
+// Battery graph in the style of macOS Sierra: thin, evenly spaced, round-topped bars.
+const BatteryBarChart: React.FC<BatteryBarChartProps> = ({ values, slots, height = 76, ariaLabel }) => {
+  // Long histories are averaged into `slots` bars; short ones fill from the right.
+  const bars: Array<number | null> =
+    values.length > slots
+      ? Array.from({ length: slots }, (_, i) => {
+          const chunk = values
+            .slice(Math.floor((i * values.length) / slots), Math.floor(((i + 1) * values.length) / slots))
+            .filter((v): v is number => v !== null);
+          return chunk.length > 0 ? chunk.reduce((a, b) => a + b, 0) / chunk.length : null;
+        })
+      : [...Array<null>(slots - values.length).fill(null), ...values];
+
+  return (
+    <div role="img" aria-label={ariaLabel} dir="ltr" className="flex gap-2 py-2">
+      <div className="relative flex-1 min-w-0" style={{ height }}>
+        {[0, 50, 100].map((level) => (
+          <div
+            key={level}
+            className="absolute inset-x-0 border-t border-neutral-200 dark:border-neutral-800"
+            style={{ bottom: `${level}%` }}
+          />
+        ))}
+        <div className="absolute inset-0 flex">
+          {bars.map((value, i) => (
+            <div key={i} className="flex h-full flex-1 items-end justify-center">
+              {value !== null && (
+                <div
+                  data-testid="battery-bar"
+                  className="w-3/5 max-w-1.5 rounded-t-full"
+                  style={{
+                    height: `${Math.min(100, Math.max(0, value))}%`,
+                    backgroundColor: 'var(--color-accent)',
+                  }}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="relative w-8 shrink-0 text-[10px] tabular-nums text-neutral-400" style={{ height }}>
+        {[0, 50, 100].map((level) => (
+          <span key={level} className="absolute left-0 translate-y-1/2 leading-none" style={{ bottom: `${level}%` }}>
+            {level}%
+          </span>
+        ))}
+      </div>
+    </div>
   );
 };
 
@@ -202,22 +266,18 @@ export const ActivityApp: React.FC = () => {
   // Tab 1: System Hardware state
   const [hardware, setHardware] = useState<HardwareTelemetrySnapshot | null>(null);
   const [liveHistory, setLiveHistory] = useState<LiveSamplePoint[]>([]);
-  const [hardwareLoading, setHardwareLoading] = useState(true);
 
   // Tab 2: System Analytics state
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('24h');
   const [analytics, setAnalytics] = useState<SystemAnalyticsData | null>(null);
-  const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   // Tab 3: Active Session state
   const [accounts, setAccounts] = useState<ActivityAccountRow[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [sessionCategory, setSessionCategory] = useState<SessionCategoryFilter>('all');
   const [sessionSearch, setSessionSearch] = useState('');
-  const [sessionLoading, setSessionLoading] = useState(false);
 
-  const loadHardware = useCallback(async (showSpinner = false) => {
-    if (showSpinner) setHardwareLoading(true);
+  const loadHardware = useCallback(async () => {
     try {
       const snap = await apiRequest<HardwareTelemetrySnapshot>('/api/activity/hardware');
       setHardware(snap);
@@ -235,49 +295,37 @@ export const ActivityApp: React.FC = () => {
       ]);
     } catch {
       // keep previous snapshot on transient error
-    } finally {
-      setHardwareLoading(false);
     }
   }, []);
 
   const loadAnalytics = useCallback(async () => {
-    setAnalyticsLoading(true);
-    try {
-      const res = await apiRequest<SystemAnalyticsData>(
-        `/api/activity/analytics?range=${encodeURIComponent(analyticsRange)}`
-      );
-      setAnalytics(res);
-    } finally {
-      setAnalyticsLoading(false);
-    }
+    const res = await apiRequest<SystemAnalyticsData>(
+      `/api/activity/analytics?range=${encodeURIComponent(analyticsRange)}`
+    );
+    setAnalytics(res);
   }, [analyticsRange]);
 
   const loadSessions = useCallback(async () => {
-    setSessionLoading(true);
-    try {
-      const qs = new URLSearchParams({
-        category: sessionCategory,
-        ...(sessionSearch.trim() ? { search: sessionSearch.trim() } : {}),
-      });
-      const res = await apiRequest<{ logs: ActivityLog[]; accounts: ActivityAccountRow[] }>(
-        `/api/activity/list?${qs.toString()}`
-      );
-      setLogs(res.logs || []);
-      setAccounts(res.accounts || []);
-    } finally {
-      setSessionLoading(false);
-    }
+    const qs = new URLSearchParams({
+      category: sessionCategory,
+      ...(sessionSearch.trim() ? { search: sessionSearch.trim() } : {}),
+    });
+    const res = await apiRequest<{ logs: ActivityLog[]; accounts: ActivityAccountRow[] }>(
+      `/api/activity/list?${qs.toString()}`
+    );
+    setLogs(res.logs || []);
+    setAccounts(res.accounts || []);
   }, [sessionCategory, sessionSearch]);
 
   // Live hardware polling while System Hardware tab is active
   useEffect(() => {
     if (activeTab !== 'hardware') return;
-    void loadHardware(liveHistory.length === 0);
+    void loadHardware();
     const timer = window.setInterval(() => {
-      void loadHardware(false);
+      void loadHardware();
     }, 2000);
     return () => window.clearInterval(timer);
-  }, [activeTab, loadHardware, liveHistory.length]);
+  }, [activeTab, loadHardware]);
 
   // Load Analytics when System Analytics tab or range changes
   useEffect(() => {
@@ -294,16 +342,6 @@ export const ActivityApp: React.FC = () => {
     return () => window.clearTimeout(handle);
   }, [activeTab, loadSessions]);
 
-  const handleManualRefresh = () => {
-    if (activeTab === 'hardware') {
-      void loadHardware(true);
-    } else if (activeTab === 'analytics') {
-      void loadAnalytics();
-    } else {
-      void loadSessions();
-    }
-  };
-
   const formatTimestamp = (iso: string | null | undefined) => {
     if (!iso) return '—';
     const d = new Date(iso);
@@ -317,23 +355,16 @@ export const ActivityApp: React.FC = () => {
     });
   };
 
-  const isRefreshing =
-    (activeTab === 'hardware' && hardwareLoading) ||
-    (activeTab === 'analytics' && analyticsLoading) ||
-    (activeTab === 'session' && sessionLoading);
-
   const tabs: Array<{ id: ActivityTabId; label: string }> = [
     { id: 'hardware', label: t('activity.tabHardware') },
     { id: 'analytics', label: t('activity.tabAnalytics') },
     { id: 'session', label: t('activity.tabSession') },
   ];
 
-  const liveCpuSeries = liveHistory.map((p) => p.cpu);
-  const liveRamSeries = liveHistory.map((p) => p.ram);
   const liveRxSeries = liveHistory.map((p) => p.rx);
   const liveTxSeries = liveHistory.map((p) => p.tx);
   const liveWattSeries = liveHistory.map((p) => p.watts);
-  const liveBatterySeries = liveHistory.map((p) => p.battery ?? 0);
+  const liveBatterySeries = liveHistory.map((p) => p.battery);
 
   return (
     <div className="flex h-full w-full flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100">
@@ -362,15 +393,6 @@ export const ActivityApp: React.FC = () => {
             </button>
           ))}
         </div>
-
-        <button
-          type="button"
-          onClick={handleManualRefresh}
-          aria-label={t('activity.refresh')}
-          className="monolith-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-        </button>
       </div>
 
       {/* Content Area */}
@@ -415,8 +437,6 @@ export const ActivityApp: React.FC = () => {
                       />
                     </div>
 
-                    <MiniAreaChart values={liveCpuSeries} maxVal={100} height={72} ariaLabel={t('activity.cpuUsage')} />
-
                     <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
                       <span className="truncate">{hardware.cpu.model}</span>
                       <span className="font-mono tabular-nums shrink-0">
@@ -452,8 +472,6 @@ export const ActivityApp: React.FC = () => {
                         style={{ width: `${Math.min(100, hardware.memory.usagePercent)}%` }}
                       />
                     </div>
-
-                    <MiniAreaChart values={liveRamSeries} maxVal={100} height={72} ariaLabel={t('activity.ramUsage')} />
 
                     <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                       <span>{t('activity.availableMem')}: {formatBytes(hardware.memory.availableBytes)}</span>
@@ -543,9 +561,9 @@ export const ActivityApp: React.FC = () => {
                         />
                       </div>
 
-                      <MiniAreaChart
+                      <BatteryBarChart
                         values={liveBatterySeries}
-                        maxVal={100}
+                        slots={MAX_LIVE_SAMPLES}
                         height={72}
                         ariaLabel={t('activity.batteryUsage')}
                       />
@@ -808,9 +826,9 @@ export const ActivityApp: React.FC = () => {
                             : '—'}
                         </span>
                       </div>
-                      <MiniAreaChart
-                        values={analytics.series.map((s) => s.batteryPercent ?? 0)}
-                        maxVal={100}
+                      <BatteryBarChart
+                        values={analytics.series.map((s) => s.batteryPercent ?? null)}
+                        slots={48}
                         height={84}
                         ariaLabel={t('activity.batteryHistory')}
                       />

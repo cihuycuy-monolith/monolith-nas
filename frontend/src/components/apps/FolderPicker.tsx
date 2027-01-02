@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Folder, HardDrive, Home } from 'lucide-react';
+import { ChevronRight, Folder, FolderPlus, HardDrive, Home } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { DiskPartitionInfo, FileEntry } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
@@ -13,10 +13,12 @@ interface FolderPickerProps {
   onChange: (location: string, path: string) => void;
   /** Folders in this location that cannot be chosen (the items being moved). */
   excluded?: { location: string; paths: string[] };
+  /** Show a button that makes a new folder inside the current one. */
+  allowCreate?: boolean;
 }
 
 /** Lets the user walk the folder tree and pick a destination without typing a path. */
-export const FolderPicker: React.FC<FolderPickerProps> = ({ homeLabel, disks, location, path, onChange, excluded }) => {
+export const FolderPicker: React.FC<FolderPickerProps> = ({ homeLabel, disks, location, path, onChange, excluded, allowCreate }) => {
   const { t } = useI18n();
   const [folders, setFolders] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +42,25 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({ homeLabel, disks, lo
       cancelled = true;
     };
   }, [location, path]);
+
+  const [newName, setNewName] = useState<string | null>(null);
+
+  const createFolder = async () => {
+    const name = (newName || '').trim();
+    if (!name) return;
+    const disk = location.startsWith('disk:');
+    try {
+      await apiRequest('/api/files/folder', {
+        method: 'POST',
+        body: JSON.stringify({ scope: disk ? 'disk' : 'personal', diskId: disk ? location.slice(5) : undefined, parentPath: path, name }),
+      });
+      setNewName(null);
+      setError('');
+      onChange(location, path ? `${path}/${name}` : name);
+    } catch (err: unknown) {
+      setError((err as Error).message);
+    }
+  };
 
   const blocked = (relPath: string) =>
     excluded?.location === location && excluded.paths.some((p) => relPath === p || relPath.startsWith(`${p}/`));
@@ -113,6 +134,34 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({ homeLabel, disks, lo
           ))}
         </div>
       </div>
+      {allowCreate &&
+        (newName === null ? (
+          <button type="button" data-testid="picker-new-folder" onClick={() => setNewName('')} className="monolith-btn inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs">
+            <FolderPlus className="w-3.5 h-3.5" />
+            {t('finder.newFolder')}
+          </button>
+        ) : (
+          <div className="flex gap-2">
+            <input
+              autoFocus
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter tidak boleh ikut mengirim formulir salin/pindah.
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void createFolder();
+                } else if (e.key === 'Escape') setNewName(null);
+              }}
+              aria-label={t('finder.folderName')}
+              placeholder={t('finder.folderName')}
+              className="min-w-0 flex-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2.5 py-1 text-xs"
+            />
+            <button type="button" data-testid="picker-create-folder" onClick={() => void createFolder()} className="monolith-accent rounded-lg border px-3 py-1 text-xs">
+              {t('finder.create')}
+            </button>
+          </div>
+        ))}
     </div>
   );
 };

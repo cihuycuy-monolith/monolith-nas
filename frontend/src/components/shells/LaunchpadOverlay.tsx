@@ -62,14 +62,6 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
     y: number;
   } | null>(null);
 
-  // + Custom App modal inside Launchpad
-  const [customOpen, setCustomOpen] = useState(false);
-  const [customName, setCustomName] = useState('');
-  const [customUrl, setCustomUrl] = useState('');
-  const [customIconUrl, setCustomIconUrl] = useState('');
-  const [customError, setCustomError] = useState('');
-  const [savingCustom, setSavingCustom] = useState(false);
-
   const inputRef = useRef<HTMLInputElement>(null);
 
   const activeDockSet = useMemo(
@@ -78,14 +70,10 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
   );
 
   useEffect(() => {
-    if (!customOpen) {
-      inputRef.current?.focus();
-    }
+    inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (customOpen) {
-          setCustomOpen(false);
-        } else if (tileContextMenu) {
+        if (tileContextMenu) {
           setTileContextMenu(null);
         } else {
           onClose();
@@ -94,7 +82,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, customOpen, tileContextMenu]);
+  }, [onClose, tileContextMenu]);
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -172,32 +160,6 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
     return <FileIcon className="w-4 h-4 text-neutral-500 dark:text-neutral-400 shrink-0" />;
   };
 
-  const handleCreateCustomApp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCustomError('');
-    setSavingCustom(true);
-    try {
-      const res = await apiRequest<{ app: InstalledAppItem }>('/api/apps/webapp', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: customName.trim(),
-          targetUrl: customUrl.trim(),
-          iconUrl: customIconUrl.trim(),
-          category: 'Web Apps',
-        }),
-      });
-      setCustomOpen(false);
-      setCustomName('');
-      setCustomUrl('');
-      setCustomIconUrl('');
-      onAppCreated?.(res.app);
-    } catch (err: unknown) {
-      setCustomError((err as Error).message || 'Failed to add custom web application.');
-    } finally {
-      setSavingCustom(false);
-    }
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -212,7 +174,7 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
           setTileContextMenu(null);
           return;
         }
-        if (e.target === e.currentTarget && !customOpen) onClose();
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       {/* Top Search & Action Bar */}
@@ -230,18 +192,6 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
             className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white/95 dark:bg-neutral-900/95 pl-10 pr-4 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-accent"
           />
         </div>
-        <button
-          type="button"
-          data-testid="launchpad-custom-app-btn"
-          onClick={() => {
-            setCustomError('');
-            setCustomOpen(true);
-          }}
-          className="monolith-btn inline-flex h-10 items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white/90 dark:bg-neutral-900/90 px-3.5 text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{t('launchpad.customApp')}</span>
-        </button>
         <button
           type="button"
           onClick={onClose}
@@ -449,89 +399,6 @@ export const LaunchpadOverlay: React.FC<LaunchpadOverlayProps> = ({
         </div>
       )}
 
-      {/* + Custom App Creation Modal */}
-      {customOpen && (
-        <div
-          className="fixed inset-0 z-[1150] flex items-center justify-center bg-black/55 p-4"
-          onClick={() => setCustomOpen(false)}
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleCreateCustomApp}
-            data-testid="launchpad-custom-webapp-modal"
-            className="w-full max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-2xl space-y-4 text-xs text-neutral-900 dark:text-neutral-100"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />
-                <h3 className="text-sm font-semibold">{t('appCenter.customWebApp')}</h3>
-              </div>
-              <button type="button" onClick={() => setCustomOpen(false)} className="p-1">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {customError && (
-              <div role="alert" className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 px-3 py-2 text-xs">
-                {customError}
-              </div>
-            )}
-
-            <div>
-              <label className="block font-medium mb-1">{t('appCenter.customName')}</label>
-              <input
-                type="text"
-                required
-                maxLength={80}
-                value={customName}
-                onChange={(e) => setCustomName(e.target.value)}
-                placeholder="Home Assistant / Grafana"
-                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block font-medium mb-1">{t('appCenter.customUrl')}</label>
-              <input
-                type="url"
-                required
-                value={customUrl}
-                onChange={(e) => setCustomUrl(e.target.value)}
-                placeholder="http://192.168.1.50:8123"
-                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 font-mono text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block font-medium mb-1">{t('appCenter.customIconUrl')}</label>
-              <input
-                type="url"
-                value={customIconUrl}
-                onChange={(e) => setCustomIconUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 font-mono text-xs"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setCustomOpen(false)}
-                className="rounded-xl border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium"
-              >
-                {t('settings.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={savingCustom || !customName.trim() || !customUrl.trim()}
-                className="monolith-accent rounded-xl px-4 py-2 text-xs font-medium hover:opacity-90 disabled:opacity-40"
-              >
-                {savingCustom ? t('settings.saving') : t('appCenter.customCreate')}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </motion.div>
   );
 };

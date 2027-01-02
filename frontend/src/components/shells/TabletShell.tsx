@@ -16,6 +16,8 @@ import type {
 import { formatBytes } from '../../utils/format';
 import { LaunchpadOverlay } from './LaunchpadOverlay';
 import { UploadActivityPopover } from './UploadActivityPopover';
+import { NotificationToasts } from './Notifications';
+import { useNotices } from '../../utils/activityStore';
 import { UserAvatar } from '../UserAvatar';
 
 interface TabletShellProps {
@@ -66,16 +68,10 @@ export const TabletShell: React.FC<TabletShellProps> = ({
   const visibleApps = getVisibleApps(user.role, installedApps);
   const wallpaper = resolveWallpaper(user.preferences.wallpaper);
 
-  const activeUploadJobs = uploadJobs.filter((j) => j.status === 'uploading');
-  const isUploading = activeUploadJobs.length > 0;
-  const activeTotalBytes = activeUploadJobs.reduce((sum, j) => sum + j.totalBytes, 0);
-  const activeUploadedBytes = activeUploadJobs.reduce((sum, j) => sum + j.uploadedBytes, 0);
-  const uploadPercent =
-    activeTotalBytes > 0
-      ? Math.min(100, Math.round((activeUploadedBytes / activeTotalBytes) * 100))
-      : isUploading
-        ? 50
-        : 0;
+  const running = useNotices().filter((n) => n.state === 'running');
+  const isUploading = running.length > 0;
+  const measured = running.filter((n) => n.percent !== null);
+  const uploadPercent = measured.length > 0 ? Math.round(measured.reduce((sum, n) => sum + (n.percent ?? 0), 0) / measured.length) : 40;
 
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 15000);
@@ -158,6 +154,8 @@ export const TabletShell: React.FC<TabletShellProps> = ({
           </button>
         </div>
       </header>
+
+      <NotificationToasts hidden={activityOpen} onOpen={() => setActivityOpen(true)} />
 
       <AnimatePresence>
         {activityOpen && (

@@ -12,11 +12,14 @@ import {
   SkipBack,
   SkipForward,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { FileEntry } from '../../types/monolith';
+import { useMediaRefresh } from '../../hooks/useMediaRefresh';
 import { apiRequest, getFileStreamUrl } from '../../utils/api';
 import { formatBytes, formatDuration } from '../../utils/format';
+import { usePersistentVolume } from '../../utils/mediaVolume';
 
 interface MusicAppProps {
   launchContext?: {
@@ -47,8 +50,15 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [volume, setVolume] = useState(0.9);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const {
+    volume,
+    muted,
+    attach: attachAudio,
+    setVolume,
+    toggleMute,
+    onVolumeChange,
+  } = usePersistentVolume('monolith.music.volume', 0.9, audioRef);
 
   const viewerPlaylist = useMemo<FileEntry[]>(() => {
     if (!isViewerOnly || !launchContext?.mediaEntry) return [];
@@ -83,6 +93,8 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
       })
       .finally(() => setLoading(false));
   }, [isViewerOnly]);
+
+  useMediaRefresh('audio', isViewerOnly, setTracks);
 
   const filteredTracks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -182,8 +194,9 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
       className="flex h-full w-full flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
     >
       <audio
-        ref={audioRef}
+        ref={attachAudio}
         src={streamUrl}
+        onVolumeChange={onVolumeChange}
         onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
         onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)}
         onPlay={() => setPlaying(true)}
@@ -283,7 +296,7 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
                       <div className="min-w-0">
                         <p className="font-medium truncate">{track.name}</p>
                         <p className="text-[11px] opacity-65 truncate">
-                          {track.scope === 'personal' ? t('finder.home') : t('photos.connectedDisk')}
+                          {track.scope === 'personal' ? t('finder.home') : track.diskLabel || t('photos.connectedDisk')}
                         </p>
                       </div>
                     </div>
@@ -371,19 +384,22 @@ export const MusicApp: React.FC<MusicAppProps> = ({ launchContext }) => {
             className="flex-1 accent-accent dark:accent-accent"
           />
           <div className="hidden sm:flex items-center gap-1.5">
-            <Volume2 className="w-3.5 h-3.5 text-neutral-500" />
+            <button
+              type="button"
+              aria-label={muted ? 'Unmute' : 'Mute'}
+              onClick={toggleMute}
+              className="p-1 rounded text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-800"
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
             <input
               type="range"
               aria-label="Audio volume"
               min={0}
               max={1}
               step={0.05}
-              value={volume}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setVolume(v);
-                if (audioRef.current) audioRef.current.volume = v;
-              }}
+              value={muted ? 0 : volume}
+              onChange={(e) => setVolume(Number(e.target.value))}
               className="w-20 accent-accent dark:accent-accent"
             />
           </div>

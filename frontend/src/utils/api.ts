@@ -138,6 +138,11 @@ export function getFileStreamUrl(params: {
   return `/api/files/download?${qs.toString()}`;
 }
 
+/** Small preview of an image or video, addressed exactly like the file itself. */
+export function getFileThumbUrl(params: Parameters<typeof getFileStreamUrl>[0]): string {
+  return getFileStreamUrl(params).replace('/api/files/download?', '/api/files/thumb?');
+}
+
 export async function uploadUserAvatar(target: 'me' | string, file: File): Promise<SafeUser> {
   const fd = new FormData();
   fd.append('avatar', file);
