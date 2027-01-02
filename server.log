@@ -1,0 +1,6 @@
+2027/01/02 15:21:41 mendengarkan di port 3000
+2027/01/02 15:21:41 firewall port web: exit status 1: netlink: Error: cache initialization failed: Operation not permitted
+2027/01/02 15:22:15 konversi media foto.png: exec: "ffmpeg": executable file not found in $PATH: 
+2027/01/02 15:22:52 konversi media foto.png: exec: "ffmpeg": executable file not found in $PATH: 
+2027/01/02 15:22:56 konversi media foto.png: exec: "ffmpeg": executable file not found in $PATH: 
+2027/01/02 15:22:58 konversi media foto.png: exec: "ffmpeg": executable file not found in $PATH: 
