@@ -1,0 +1,91 @@
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Copying of file objects from ISO image to disk filesystem is: Enabled
+xorriso : NOTE : Loading ISO image tree from LBA 0
+xorriso : UPDATE :     680 nodes read in 1 seconds
+xorriso : NOTE : Detected El-Torito boot information which currently is set to be discarded
+Drive current: -indev 'build/monolithos-0.2.0-amd64.iso'
+Media current: stdio file, overwriteable
+Media status : is written , is appendable
+Boot record  : El Torito , MBR protective-msdos-label grub2-mbr cyl-align-off GPT APM
+Media summary: 1 session, 287211 data blocks,  561m data, 81.3g free
+Volume id    : 'MONOLITHOS'
+xorriso : UPDATE :       1 files restored ( 11886k) in 1 seconds = 8.8xD
+Extracted from ISO image: file '/live/vmlinuz'='/home/runner/work/monolith-nas/monolith-nas/build/test/vmlinuz'
+xorriso : UPDATE :       1 files restored ( 66916k) in 1 seconds = 49.5xD
+Extracted from ISO image: file '/live/initrd.img'='/home/runner/work/monolith-nas/monolith-nas/build/test/initrd.img'
+OK virtio-bios: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+OK virtio-uefi: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Copying of file objects from ISO image to disk filesystem is: Enabled
+xorriso : NOTE : Loading ISO image tree from LBA 0
+xorriso : UPDATE :     680 nodes read in 1 seconds
+xorriso : NOTE : Detected El-Torito boot information which currently is set to be discarded
+Drive current: -indev 'build/monolithos-0.2.0-amd64.iso'
+Media current: stdio file, overwriteable
+Media status : is written , is appendable
+Boot record  : El Torito , MBR protective-msdos-label grub2-mbr cyl-align-off GPT APM
+Media summary: 1 session, 287211 data blocks,  561m data, 81.2g free
+Volume id    : 'MONOLITHOS'
+xorriso : UPDATE :       1 files restored ( 11886k) in 1 seconds = 8.8xD
+Extracted from ISO image: file '/live/vmlinuz'='/home/runner/work/monolith-nas/monolith-nas/build/test/vmlinuz'
+xorriso : UPDATE :       1 files restored ( 66916k) in 1 seconds = 49.5xD
+Extracted from ISO image: file '/live/initrd.img'='/home/runner/work/monolith-nas/monolith-nas/build/test/initrd.img'
+OK sata-bios: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+OK sata-uefi: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Copying of file objects from ISO image to disk filesystem is: Enabled
+xorriso : NOTE : Loading ISO image tree from LBA 0
+xorriso : UPDATE :     680 nodes read in 1 seconds
+xorriso : NOTE : Detected El-Torito boot information which currently is set to be discarded
+Drive current: -indev 'build/monolithos-0.2.0-amd64.iso'
+Media current: stdio file, overwriteable
+Media status : is written , is appendable
+Boot record  : El Torito , MBR protective-msdos-label grub2-mbr cyl-align-off GPT APM
+Media summary: 1 session, 287211 data blocks,  561m data, 81.2g free
+Volume id    : 'MONOLITHOS'
+xorriso : UPDATE :       1 files restored ( 11886k) in 1 seconds = 8.8xD
+Extracted from ISO image: file '/live/vmlinuz'='/home/runner/work/monolith-nas/monolith-nas/build/test/vmlinuz'
+xorriso : UPDATE :       1 files restored ( 66916k) in 1 seconds = 49.5xD
+Extracted from ISO image: file '/live/initrd.img'='/home/runner/work/monolith-nas/monolith-nas/build/test/initrd.img'
+qemu-system-x86_64: Slirp: Failed to send packet, ret: -1
+OK nvme-bios: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+OK nvme-uefi: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Copying of file objects from ISO image to disk filesystem is: Enabled
+xorriso : NOTE : Loading ISO image tree from LBA 0
+xorriso : UPDATE :     680 nodes read in 1 seconds
+xorriso : NOTE : Detected El-Torito boot information which currently is set to be discarded
+Drive current: -indev 'build/monolithos-0.2.0-amd64.iso'
+Media current: stdio file, overwriteable
+Media status : is written , is appendable
+Boot record  : El Torito , MBR protective-msdos-label grub2-mbr cyl-align-off GPT APM
+Media summary: 1 session, 287211 data blocks,  561m data, 81.2g free
+Volume id    : 'MONOLITHOS'
+xorriso : UPDATE :       1 files restored ( 11886k) in 1 seconds = 8.8xD
+Extracted from ISO image: file '/live/vmlinuz'='/home/runner/work/monolith-nas/monolith-nas/build/test/vmlinuz'
+xorriso : UPDATE :       1 files restored ( 66916k) in 1 seconds = 49.5xD
+Extracted from ISO image: file '/live/initrd.img'='/home/runner/work/monolith-nas/monolith-nas/build/test/initrd.img'
+OK virtio-scsi-bios: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+OK virtio-scsi-uefi: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Copying of file objects from ISO image to disk filesystem is: Enabled
+xorriso : NOTE : Loading ISO image tree from LBA 0
+xorriso : UPDATE :     680 nodes read in 1 seconds
+xorriso : NOTE : Detected El-Torito boot information which currently is set to be discarded
+Drive current: -indev 'build/monolithos-0.2.0-amd64.iso'
+Media current: stdio file, overwriteable
+Media status : is written , is appendable
+Boot record  : El Torito , MBR protective-msdos-label grub2-mbr cyl-align-off GPT APM
+Media summary: 1 session, 287211 data blocks,  561m data, 81.2g free
+Volume id    : 'MONOLITHOS'
+xorriso : UPDATE :       1 files restored ( 11886k) in 1 seconds = 8.8xD
+Extracted from ISO image: file '/live/vmlinuz'='/home/runner/work/monolith-nas/monolith-nas/build/test/vmlinuz'
+xorriso : UPDATE :       1 files restored ( 66916k) in 1 seconds = 49.5xD
+Extracted from ISO image: file '/live/initrd.img'='/home/runner/work/monolith-nas/monolith-nas/build/test/initrd.img'
+qemu-system-x86_64: Slirp: Failed to send packet, ret: -1
+OK pvscsi-bios: {'loggedIn': False, 'server': '', 'setup': True, 'version': '0.2.0'}

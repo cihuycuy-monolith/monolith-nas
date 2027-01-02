@@ -1,0 +1,20 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU NVMe Ctrl mono 1" from PciRoot(0x0)/Pci(0x3,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+BdsDxe: starting Boot0001 "UEFI QEMU NVMe Ctrl mono 1" from PciRoot(0x0)/Pci(0x3,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)
+[    2.456332] I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 2
+[!p]104[?7h[!p]104[?7h[6n[32766;32766H[6n[!p]104[?7h[6n[32766;32766H[6n
+MonolithOS ttyS0
+monolithos login: 
+MonolithOS ttyS0
+[H[2J
+      ####
+      ####    ####
+      ####    ####     M O N O L I T H  O S
+      ####    ####
+    ################
+
+  Web     : https://10.0.2.15:8443
+  Nama    : https://monolithos.local:8443
+  SHA-256 : 22:39:FB:0F:AE:79:7F:E5:1B:FE:29:FF:8A:F6:45:18:10:77:40:1F:B0:B6:81:4E:7D:80:A8:04:C7:EF:67:BD
+  Token setup: MAWYMLT2ICK7EYHEP6A6F2PLBE
+
+monolithos login: 

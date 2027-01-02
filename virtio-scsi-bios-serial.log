@@ -1,0 +1,31 @@
+[    1.731811] I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 2
+[!p]104[?7h[!p]104[?7h[6n[32766;32766H[6n[!p]104[?7h[6n[32766;32766H[6n
+MonolithOS ttyS0
+monolithos login: 
+MonolithOS ttyS0
+[H[2J
+      ####
+      ####    ####
+      ####    ####     M O N O L I T H  O S
+      ####    ####
+    ################
+
+  Web     : https://10.0.2.15:8443
+  Nama    : https://monolithos.local:8443
+  Token setup: 4VY3ZPLG55TGR3TUZV5JIO5T4F
+
+monolithos login: 
+MonolithOS ttyS0
+[H[2J
+      ####
+      ####    ####
+      ####    ####     M O N O L I T H  O S
+      ####    ####
+    ################
+
+  Web     : https://10.0.2.15:8443
+  Nama    : https://monolithos.local:8443
+  SHA-256 : F7:A8:78:AC:A0:B7:A3:5B:29:15:65:1B:2D:8B:34:6F:B8:B9:F7:5F:D3:AE:CA:80:B1:00:37:2D:C2:C8:A2:18
+  Token setup: 4VY3ZPLG55TGR3TUZV5JIO5T4F
+
+monolithos login: 

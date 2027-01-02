@@ -1,0 +1,20 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x3,0x0)
+BdsDxe: starting Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x3,0x0)
+[    2.460277] I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 2
+[!p]104[?7h[!p]104[?7h[6n[32766;32766H[6n[!p]104[?7h[6n[32766;32766H[6n
+MonolithOS ttyS0
+monolithos login: 
+MonolithOS ttyS0
+[H[2J
+      ####
+      ####    ####
+      ####    ####     M O N O L I T H  O S
+      ####    ####
+    ################
+
+  Web     : https://10.0.2.15:8443
+  Nama    : https://monolithos.local:8443
+  SHA-256 : A6:FA:55:FF:24:27:56:0E:FE:51:6D:F3:01:45:D7:B1:B8:1E:14:DD:9B:4C:03:C7:08:A2:4A:A1:60:00:95:8C
+  Token setup: YKEHYB6YCMFU6RZBTAP65AWD6K
+
+monolithos login: 
