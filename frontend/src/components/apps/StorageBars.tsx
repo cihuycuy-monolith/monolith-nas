@@ -45,6 +45,10 @@ export const DiskUsageBar: React.FC<{ disk: StorageDiskInfo; drives: DriveOvervi
     const types = usage?.mounts[usageKey(item.mountPoint)];
     if (types) TYPES.forEach((type, i) => (totals[i] += types[type.id]));
   }
+  // Partisi sistem tidak ditampilkan satu per satu, tetapi ruangnya tetap terpakai.
+  if (disk.isSystemDisk && mine.length > 0) {
+    used += Math.max(0, disk.sizeBytes - mine.reduce((sum, item) => sum + item.sizeBytes, 0));
+  }
   const other = Math.max(0, used - totals.reduce((a, b) => a + b, 0));
   const segments = [
     ...TYPES.map((type, i) => ({ key: type.id, color: type.color, label: t(type.label), bytes: totals[i] })),

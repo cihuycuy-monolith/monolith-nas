@@ -156,6 +156,21 @@ await page.getByTestId('smart-search-hit-catatan.txt').first().waitFor();
 await shot('9m-cari');
 await open();
 await page.getByTestId('dock-app-settings').click();
+// Server uji tidak punya /DATA terpasang; isi contoh agar bar-nya bisa diperiksa.
+const GB = 1e9;
+const drive = (id, label, diskPath, size, used) => ({
+  kind: 'partition', id, diskName: id, diskPath, label, model: label, fsType: 'ext4', deviceTypeLabel: 'SSD',
+  sizeBytes: size, totalBytes: size, usedBytes: used, freeBytes: size - used, mounted: true,
+  mountPoint: id === 'home' ? '/DATA' : '/run/media/' + label, diskId: null, isFormatted: true,
+  isSystemDisk: id === 'home', isSystemPartition: false, readOnly: false,
+});
+await page.route('**/api/storage/drives', (route) => route.fulfill({ json: {
+  formattedTotalBytes: 2150 * GB, formattedUsedBytes: 900 * GB, formattedFreeBytes: 1250 * GB, usagePercent: 42,
+  items: [drive('home', 'Home', '/dev/sda', 138 * GB, 70 * GB), drive('hdd', 'Arsip', '/dev/sdb', 2000 * GB, 800 * GB), drive('usb', 'Flashdisk', '/dev/sdc', 16 * GB, 4 * GB)],
+} }));
+await page.route('**/api/storage/usage', (route) => route.fulfill({ json: {
+  pending: false, mounts: { home: { image: 12 * GB, video: 30 * GB, audio: 6 * GB, document: 3 * GB, archive: 4 * GB } },
+} }));
 await page.getByTestId('settings-nav-storage').click();
 await page.getByTestId('all-drives-card').waitFor();
 await shot('9n-storage');
@@ -164,6 +179,9 @@ if (await disk.count()) {
   await disk.first().click();
   await shot('9o-storage-melebar');
 }
+
+await page.unroute('**/api/storage/drives');
+await page.unroute('**/api/storage/usage');
 
 // Trash: klik kanan di dock.
 await open();
