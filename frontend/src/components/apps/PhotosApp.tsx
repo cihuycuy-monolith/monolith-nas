@@ -15,6 +15,10 @@ import { useMediaRefresh } from '../../hooks/useMediaRefresh';
 import { apiRequest, getFileStreamUrl, getFileThumbUrl } from '../../utils/api';
 import { formatBytes } from '../../utils/format';
 import { MediaThumb } from '../../utils/MediaThumb';
+import { setFileClipboard } from '../../utils/fileClipboard';
+import { uploadWallpaper } from '../../utils/wallpaperUpload';
+import type { UserPreferences } from '../../types/monolith';
+import { PopupMenu } from './PopupMenu';
 
 interface PhotosAppProps {
   launchContext?: {
@@ -24,6 +28,8 @@ interface PhotosAppProps {
     requestNonce?: number;
   };
   onRecordDownload?: (payload: DownloadActivityPayload) => void;
+  currentUserId?: string;
+  onUpdatePreferences?: (preferences: UserPreferences) => void | Promise<void>;
 }
 
 function getEntryKey(entry: FileEntry): string {
@@ -42,7 +48,7 @@ function getLocalDayKey(isoDate: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDownload }) => {
+export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDownload, currentUserId, onUpdatePreferences }) => {
   const { t, formatRelativeTime, formatTimelineDate } = useI18n();
   const isViewerOnly = launchContext?.mediaMode === 'viewer' && Boolean(launchContext.mediaEntry);
 
@@ -153,6 +159,58 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
     [isViewerOnly, viewerPlaylist.length, filtered.length]
   );
 
+  const [menu, setMenu] = useState<{ x: number; y: number; photo: FileEntry } | null>(null);
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const openPhotoMenu = (e: React.MouseEvent, photo: FileEntry) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({ x: e.clientX, y: e.clientY, photo });
+  };
+
+  const setAsWallpaper = async (photo: FileEntry) => {
+    try {
+      const preferences = await uploadWallpaper(photo);
+      await onUpdatePreferences?.(preferences);
+      setNotice(t('finder.wallpaperSet'));
+    } catch (err: unknown) {
+      setNotice((err as Error).message);
+    }
+  };
+
+  const menuLayer = (
+    <>
+      {menu && (
+        <PopupMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              label: t('finder.copy'),
+              testId: 'photo-menu-copy',
+              // Tempel di File Manager tidak bisa mengambil berkas milik akun lain.
+              disabled: Boolean(menu.photo.ownerUserId && menu.photo.ownerUserId !== currentUserId),
+              onSelect: () => setFileClipboard({ scope: menu.photo.scope, diskId: menu.photo.diskId, items: [menu.photo.relPath] }),
+            },
+            { label: t('finder.setWallpaper'), testId: 'photo-menu-wallpaper', onSelect: () => void setAsWallpaper(menu.photo) },
+          ]}
+        />
+      )}
+      {notice && (
+        <div role="status" className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-lg bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-xl">
+          {notice}
+        </div>
+      )}
+    </>
+  );
+
   const adjustZoom = (delta: number) => {
     setZoom((z) => Math.round(Math.max(0.5, Math.min(3, z + delta)) * 100) / 100);
   };
@@ -176,8 +234,9 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
     return (
       <div
         data-testid={isViewerOnly ? 'photos-direct-viewer' : 'photos-inline-viewer'}
-        className="flex h-full w-full flex-col bg-neutral-950 text-white overflow-hidden"
+        className="relative flex h-full w-full flex-col bg-neutral-950 text-white overflow-hidden"
       >
+        {menuLayer}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5 shrink-0">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{activePhoto.name}</p>
@@ -251,7 +310,11 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
           </div>
         </div>
 
-        <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden bg-black">
+        <div
+          data-testid="photos-preview"
+          onContextMenu={(e) => openPhotoMenu(e, activePhoto)}
+          className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden bg-black"
+        >
           <button
             type="button"
             aria-label="Previous photo"
@@ -294,7 +357,8 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
   }
 
   return (
-    <div className="flex h-full w-full flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100">
+    <div className="relative flex h-full w-full flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100">
+      {menuLayer}
       <div className="flex items-center justify-between gap-3 border-b border-neutral-200 dark:border-neutral-800 px-4 py-3 shrink-0">
         <div className="relative flex-1 max-w-xs">
           <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -353,6 +417,7 @@ export const PhotosApp: React.FC<PhotosAppProps> = ({ launchContext, onRecordDow
                         key={getEntryKey(photo)}
                         type="button"
                         aria-label={photo.name}
+                        onContextMenu={(e) => openPhotoMenu(e, photo)}
                         onClick={() => {
                           galleryScroll.current = galleryRef.current?.scrollTop || 0;
                           setActiveIdx(globalIndex);

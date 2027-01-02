@@ -106,6 +106,52 @@ await page.getByTestId('menu-wallpaper').click();
 await page.getByRole('status').waitFor();
 await shot('9f-wallpaper');
 
+// Windows mengirim "contextmenu" setelah tombol kanan dilepas; Chromium di Linux saat ditekan.
+// Tirukan urutan Windows: menu berkas harus tetap terbuka dan menu desktop tidak boleh muncul.
+await open();
+await page.evaluate(() => {
+  window.addEventListener('contextmenu', (e) => {
+    if (e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  window.addEventListener('mouseup', (e) => {
+    if (e.button !== 2) return;
+    const { clientX, clientY } = e;
+    setTimeout(() => document.elementFromPoint(clientX, clientY)?.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY, button: 2 })), 50);
+  }, true);
+});
+const harusAda = async (ids, tidak) => {
+  await page.waitForTimeout(500);
+  for (const id of ids) await page.getByTestId(id).waitFor();
+  for (const id of tidak) if (await page.getByTestId(id).count()) throw new Error(`menu ${id} tidak boleh ada`);
+  if (await page.getByText('Change Wallpaper...').count()) throw new Error('menu desktop muncul di aplikasi');
+};
+await page.getByTestId('dock-app-finder').click();
+await page.locator('[data-finder-item="Documents"]').click({ button: 'right' });
+await harusAda(['menu-open', 'menu-share', 'menu-properties'], ['menu-paste', 'menu-wallpaper', 'menu-new-file']);
+await shot('9p-menu-folder-windows');
+await page.keyboard.press('Escape');
+const kosong = await page.getByTestId('finder-body').boundingBox();
+await page.mouse.click(kosong.x + kosong.width - 20, kosong.y + kosong.height - 20, { button: 'right' });
+await harusAda(['menu-new-file', 'menu-new-folder', 'menu-upload-files', 'menu-upload-folder', 'menu-paste'], ['menu-open']);
+if (!(await page.getByTestId('menu-paste').isDisabled())) throw new Error('paste harus nonaktif sebelum menyalin');
+await page.keyboard.press('Escape');
+await page.locator('[data-finder-item="Gallery"]').dblclick();
+await page.locator('[data-finder-item="Gallery/foto.png"]').click({ button: 'right' });
+await harusAda(['menu-open', 'menu-wallpaper', 'menu-properties'], ['menu-share', 'menu-paste']);
+await page.getByTestId('menu-clipboard-copy').click();
+await page.mouse.click(kosong.x + kosong.width - 20, kosong.y + kosong.height - 20, { button: 'right' });
+await harusAda(['menu-paste'], []);
+if (await page.getByTestId('menu-paste').isDisabled()) throw new Error('paste harus aktif setelah menyalin');
+await shot('9q-menu-kosong-paste');
+await page.keyboard.press('Escape');
+await open();
+await page.getByTestId('dock-app-photos').click();
+await page.getByRole('button', { name: 'foto.png' }).click();
+await page.getByTestId('photos-preview').click({ button: 'right' });
+await harusAda(['photo-menu-copy', 'photo-menu-wallpaper'], []);
+await shot('9r-menu-foto');
+
 // Blok berkas dengan menggeser tombol kanan, dan Ctrl+A.
 await open();
 await page.getByTestId('dock-app-finder').click();

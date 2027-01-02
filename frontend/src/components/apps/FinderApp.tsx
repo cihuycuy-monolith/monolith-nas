@@ -53,6 +53,7 @@ import {
 import { FolderPicker } from './FolderPicker';
 import { FilePreviewModal } from './FilePreviewModal';
 import { PopupMenu, type MenuItem } from './PopupMenu';
+import { uploadWallpaper } from '../../utils/wallpaperUpload';
 import { ShareDialog } from './ShareDialog';
 import { FileVisual } from './FileVisual';
 import { getFileClipboard, setFileClipboard } from '../../utils/fileClipboard';
@@ -925,46 +926,42 @@ export const FinderApp: React.FC<FinderAppProps> = ({
     setError('');
     setNotice('');
     try {
-      const response = await fetch(getFileStreamUrl({ scope, diskId, relPath: entry.relPath }), { credentials: 'same-origin' });
-      if (!response.ok) throw new Error('Failed to read the picture.');
-      const form = new FormData();
-      form.append('wallpaper', await response.blob(), entry.name);
-      const res = await apiRequest<{ preferences: UserPreferences }>('/api/settings/wallpaper', { method: 'POST', body: form });
-      await onUpdatePreferences?.(res.preferences);
+      const preferences = await uploadWallpaper({ scope, diskId, relPath: entry.relPath, name: entry.name });
+      await onUpdatePreferences?.(preferences);
       setNotice(t('finder.wallpaperSet'));
     } catch (err: unknown) {
       setError((err as Error).message);
     }
   };
 
+  /** Menu klik kanan tepat di berkas atau folder. */
   const contextItems = (entry: FileEntry): MenuItem[] => {
     const many = selected.length > 1;
     const movable = canWrite && !selectionHasPermanent;
     const list: MenuItem[] = [];
     if (!many) list.push({ label: t('finder.open'), testId: 'menu-open', onSelect: () => openEntry(entry) });
+    list.push({ label: t('finder.copy'), testId: 'menu-clipboard-copy', onSelect: () => copySelection(selected.length ? selected : [entry.relPath]) });
     list.push({ label: t('finder.copyTo'), testId: 'menu-copy', onSelect: () => openTransfer('copy') });
     if (movable) list.push({ label: t('finder.moveTo'), testId: 'menu-move', onSelect: () => openTransfer('move') });
-    list.push({ label: t('finder.copy'), testId: 'menu-clipboard-copy', onSelect: () => copySelection(selected.length ? selected : [entry.relPath]) });
-    if (canWrite && getFileClipboard()) {
-      list.push({ label: t('finder.paste'), testId: 'menu-paste', onSelect: () => paste(!many && entry.isDir ? entry.relPath : relPath) });
+    // SMB membagikan folder, bukan berkas.
+    if (!many && entry.isDir && isAdmin) list.push({ label: t('finder.shareSmb'), testId: 'menu-share', onSelect: () => openShare(entry) });
+    if (!many && entry.category === 'image' && onUpdatePreferences) {
+      list.push({ label: t('finder.setWallpaper'), testId: 'menu-wallpaper', onSelect: () => void setAsWallpaper(entry) });
     }
-    list.push({ label: t('finder.clear'), testId: 'menu-clear', onSelect: () => setSelected([]) });
-    if (!many) {
-      if (isAdmin) list.push({ label: t('finder.shareSmb'), testId: 'menu-share', onSelect: () => openShare(entry) });
-      if (movable) {
-        list.push({
-          label: t('finder.rename'),
-          testId: 'menu-rename',
-          onSelect: () => {
-            setRenameTarget(entry);
-            setModalInput(entry.name);
-            setModalMode('rename');
-          },
-        });
-      }
-      list.push({ label: t('finder.properties'), testId: 'menu-properties', onSelect: () => setInfoItem(entry) });
-    }
+    if (!many) list.push({ label: t('finder.properties'), testId: 'menu-properties', onSelect: () => setInfoItem(entry) });
+
     const extra: MenuItem[] = [];
+    if (!many && movable) {
+      extra.push({
+        label: t('finder.rename'),
+        testId: 'menu-rename',
+        onSelect: () => {
+          setRenameTarget(entry);
+          setModalInput(entry.name);
+          setModalMode('rename');
+        },
+      });
+    }
     if (!many && !entry.isDir) {
       extra.push({
         label: t('finder.download'),
@@ -978,27 +975,18 @@ export const FinderApp: React.FC<FinderAppProps> = ({
         },
       });
     }
-    if (!many && entry.category === 'image' && onUpdatePreferences) {
-      extra.push({ label: t('finder.setWallpaper'), testId: 'menu-wallpaper', onSelect: () => void setAsWallpaper(entry) });
-    }
     if (movable) extra.push({ label: t('finder.delete'), testId: 'menu-delete', onSelect: () => void handleDelete(selected) });
     return extra.length ? [...list, 'separator', ...extra] : list;
   };
 
   /** Menu untuk klik kanan di ruang kosong. */
-  const blankItems = (): MenuItem[] => {
-    const list: MenuItem[] = [];
-    if (onOpenNewWindow) list.push({ label: t('finder.newWindow'), testId: 'finder-new-window-btn', onSelect: onOpenNewWindow });
-    if (canWrite) {
-      list.push(
-        { label: t('finder.newFolder'), testId: 'menu-new-folder', onSelect: () => { setModalInput(''); setModalMode('newFolder'); } },
-        { label: t('finder.newFile'), testId: 'menu-new-file', onSelect: () => { setModalInput(''); setNoteContent(''); setModalMode('newNote'); } },
-        { label: t('finder.uploadFolder'), testId: 'menu-upload-folder', onSelect: () => folderInputRef.current?.click() },
-        { label: t('finder.uploadFiles'), testId: 'menu-upload-files', onSelect: () => fileInputRef.current?.click() }
-      );
-    }
-    return list;
-  };
+  const blankItems = (): MenuItem[] => [
+    { label: t('finder.newFile'), testId: 'menu-new-file', disabled: !canWrite, onSelect: () => { setModalInput(''); setNoteContent(''); setModalMode('newNote'); } },
+    { label: t('finder.newFolder'), testId: 'menu-new-folder', disabled: !canWrite, onSelect: () => { setModalInput(''); setModalMode('newFolder'); } },
+    { label: t('finder.uploadFiles'), testId: 'menu-upload-files', disabled: !canWrite, onSelect: () => fileInputRef.current?.click() },
+    { label: t('finder.uploadFolder'), testId: 'menu-upload-folder', disabled: !canWrite, onSelect: () => folderInputRef.current?.click() },
+    { label: t('finder.paste'), testId: 'menu-paste', disabled: !canWrite || !getFileClipboard(), onSelect: () => paste(relPath) },
+  ];
 
   const sortHeader = (key: typeof sortBy, label: string, className = '', right = false) => (
     <th
@@ -1535,6 +1523,7 @@ export const FinderApp: React.FC<FinderAppProps> = ({
               onTouchEnd={cancelPress}
               onTouchCancel={cancelPress}
               onContextMenu={(e) => {
+                if (!e.currentTarget.contains(e.target as Node)) return;
                 e.preventDefault();
                 if (rightDownRef.current || Date.now() - handledContextRef.current < 400) return;
                 setSelected([]);

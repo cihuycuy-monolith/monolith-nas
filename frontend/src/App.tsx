@@ -969,6 +969,8 @@ export default function App() {
         return (
           <PhotosApp
             launchContext={launchContext || photosLaunchOverride}
+            currentUserId={user.id}
+            onUpdatePreferences={handleUpdatePreferences}
             onRecordDownload={recordDownloadActivity}
           />
         );

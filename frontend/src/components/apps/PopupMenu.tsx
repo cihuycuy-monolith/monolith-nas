@@ -6,11 +6,15 @@ export type MenuItem = {
   onSelect: () => void;
   testId?: string;
   checked?: boolean;
+  disabled?: boolean;
 } | 'separator';
 
 /** A text-only menu at a screen position, used for right-click and "..." menus. */
 export const PopupMenu: React.FC<{ x: number; y: number; items: MenuItem[]; onClose: () => void }> = ({ x, y, items, onClose }) => {
   const ref = useRef<HTMLDivElement>(null);
+  // Windows mengirim "contextmenu" setelah tombol kanan dilepas, jadi klik yang membuka
+  // menu ini bisa sampai ke sini. Hanya klik baru (ditekan di sini) yang menutup menu.
+  const pressedHere = useRef(false);
   const [pos, setPos] = useState({ left: x, top: y });
 
   // Keep the whole menu on screen.
@@ -36,10 +40,19 @@ export const PopupMenu: React.FC<{ x: number; y: number; items: MenuItem[]; onCl
   return createPortal(
     <div
       className="fixed inset-0 z-[1090]"
-      onClick={onClose}
-      onContextMenu={(e) => {
-        e.preventDefault();
+      onClick={(e) => {
+        e.stopPropagation();
         onClose();
+      }}
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        pressedHere.current = true;
+      }}
+      onContextMenu={(e) => {
+        // Event portal tetap merambat di pohon React; jangan sampai desktop membuka menunya.
+        e.preventDefault();
+        e.stopPropagation();
+        if (pressedHere.current && !ref.current?.contains(e.target as Node)) onClose();
       }}
     >
       <div
@@ -60,13 +73,14 @@ export const PopupMenu: React.FC<{ x: number; y: number; items: MenuItem[]; onCl
               role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
               aria-checked={item.checked}
               data-testid={item.testId}
+              disabled={item.disabled}
               onClick={() => {
                 onClose();
                 item.onSelect();
               }}
-              className={`monolith-menu-item flex w-full items-center rounded-md px-3 py-1.5 text-left text-xs ${
-                item.checked ? 'monolith-accent' : ''
-              }`}
+              className={`flex w-full items-center rounded-md px-3 py-1.5 text-left text-xs disabled:opacity-40 ${
+                item.disabled ? 'cursor-default' : 'monolith-menu-item'
+              } ${item.checked ? 'monolith-accent' : ''}`}
             >
               {item.label}
             </button>

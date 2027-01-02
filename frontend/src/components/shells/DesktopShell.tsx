@@ -327,6 +327,8 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
     <div
       className="relative isolate h-screen w-screen overflow-hidden select-none bg-neutral-100 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
       onContextMenu={(e) => {
+        // Menu dan dialog di luar desktop (portal) juga merambat ke sini.
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if ((e.target as HTMLElement).closest('[data-window]') || (e.target as HTMLElement).closest('nav[data-testid="desktop-dock"]')) {
           return;
         }
