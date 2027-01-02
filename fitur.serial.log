@@ -1,0 +1,344 @@
+GNU GRUB  version 2.14
+
++----------------------------------------------------------------------------+||||||||||||||||||||||||+----------------------------------------------------------------------------+     Use the ^ and v keys to select which entry is highlighted.          
+      Press enter to boot the selected OS, `e' to edit the commands       
+      before booting or `c' for a command-line.                            *MonolithOS Granite (sistem A)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      The highlighted entry will be executed automatically in 3s.                    The highlighted entry will be executed automatically in 2s.                    The highlighted entry will be executed automatically in 1s.                    The highlighted entry will be executed automatically in 0s.                   Booting `MonolithOS Granite (sistem A)'
+
+[    0.058443] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 18/65536 files, 13025/262144 blocks
+MONODATA: clean, 12/1753088 files, 154091/7011835 blocks
+P+q6E616D65\]104\]3008;start=c7914a6529dd4d75a12fa498b32cd63e;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=88f1a72611ed4dba93b7f7bdab6c88b3;pid=1;pidfdid=2;comm=systemd;type=boot\]104\]104\]3008;start=4abd527e4d8047128a0f25e1b09120f7;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=88f1a72611ed4dba93b7f7bdab6c88b3;pid=216;pidfdid=217;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=f5330ebd0c9b400ba30e9f49cf016065;type=service\P+q6E616D65\
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.9G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+
+  New root password (min. 8 characters): 
+  Repeat the password: 
+  Root password changed.
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.9G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.9G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.2 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.2 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.3 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.2 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+Log in as root. Type exit to return.
+Password: 
+# echo slot=$(findmnt -no SOURCE /mnt/overlay >/dev/null; lsblk -no PARTN $(blki
+d -t $(grep -o 'root=PARTUUID=[^ ]*' /proc/cmdline | cut -d= -f2-) -o device))
+slot= 3
+# exit
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.2 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+]104\]3008;end=4abd527e4d8047128a0f25e1b09120f7\[FAILED] Failed unmounting /var.
+]3008;end=c7914a6529dd4d75a12fa498b32cd63e\[   43.189805] reboot: Restarting system
+GNU GRUB  version 2.14
+
++----------------------------------------------------------------------------+||||||||||||||||||||||||+----------------------------------------------------------------------------+     Use the ^ and v keys to select which entry is highlighted.          
+      Press enter to boot the selected OS, `e' to edit the commands       
+      before booting or `c' for a command-line.                             MonolithOS Granite (sistem A)                                              *MonolithOS Granite (sistem B)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          The highlighted entry will be executed automatically in 3s.                    The highlighted entry will be executed automatically in 2s.                    The highlighted entry will be executed automatically in 1s.                    The highlighted entry will be executed automatically in 0s.                   Booting `MonolithOS Granite (sistem B)'
+
+error: ../../grub-core/kern/fs.c:grub_fs_probe:122:unknown filesystem.
+error: ../../grub-core/loader/i386/linux.c:grub_cmd_initrd:1082:you need to
+load the kernel first.
+
+Press any key to continue...
+
+   Falling back to `MonolithOS Granite (sistem A)'
+
+[    0.053052] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 52/65536 files, 15129/262144 blocks
+MONODATA: clean, 2181/1753088 files, 172272/7011835 blocks
+P+q6E616D65\]104\]3008;start=2a6c58cdea134797b63f1061e4e7edfa;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=42dfcdb44080445fa35f17d8f9c32392;pid=1;pidfdid=2;comm=systemd;type=boot\]104\]104\]3008;start=63cc833dfd104184af9929ff1424a959;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=42dfcdb44080445fa35f17d8f9c32392;pid=215;pidfdid=216;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=ffc39adb07454ed59f43f57a97c17ffb;type=service\P+q6E616D65\
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+Log in as root. Type exit to return.
+Password: 
+# echo slot=$(findmnt -no SOURCE /mnt/overlay >/dev/null; lsblk -no PARTN $(blki
+d -t $(grep -o 'root=PARTUUID=[^ ]*' /proc/cmdline | cut -d= -f2-) -o device))
+slot= 3
+# exit
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.6G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+]104\]3008;end=63cc833dfd104184af9929ff1424a959\[FAILED] Failed unmounting /var.
+]3008;end=2a6c58cdea134797b63f1061e4e7edfa\[   18.877696] reboot: Restarting system
+GNU GRUB  version 2.14
+
++----------------------------------------------------------------------------+||||||||||||||||||||||||+----------------------------------------------------------------------------+     Use the ^ and v keys to select which entry is highlighted.          
+      Press enter to boot the selected OS, `e' to edit the commands       
+      before booting or `c' for a command-line.                             MonolithOS Granite (sistem A)                                              *MonolithOS Granite (sistem B)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          The highlighted entry will be executed automatically in 3s.                    The highlighted entry will be executed automatically in 2s.                    The highlighted entry will be executed automatically in 1s.                    The highlighted entry will be executed automatically in 0s.                   Booting `MonolithOS Granite (sistem B)'
+
+[    0.058025] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 52/65536 files, 15129/262144 blocks
+MONODATA: clean, 2181/1753088 files, 172272/7011835 blocks
+P+q6E616D65\]104\]3008;start=85001213b62741e6832c0498b4c3ef54;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=0b4daaf23d45444280186d01cd4ea6a6;pid=1;pidfdid=2;comm=systemd;type=boot\]104\]104\]3008;start=083b897ffff34cb3850ea2b694daec51;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=0b4daaf23d45444280186d01cd4ea6a6;pid=217;pidfdid=218;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=611ab55c00f44e93b563016b5a536be6;type=service\P+q6E616D65\
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+Log in as root. Type exit to return.
+Password: 
+# echo slot=$(findmnt -no SOURCE /mnt/overlay >/dev/null; lsblk -no PARTN $(blki
+d -t $(grep -o 'root=PARTUUID=[^ ]*' /proc/cmdline | cut -d= -f2-) -o device))
+slot= 4
+# exit
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+
+  Reboot now? Type y to confirm: y
+]104\]3008;end=083b897ffff34cb3850ea2b694daec51\[FAILED] Failed unmounting /var.
+]3008;end=85001213b62741e6832c0498b4c3ef54\[   57.485548] reboot: Restarting system
+GNU GRUB  version 2.14
+
++----------------------------------------------------------------------------+||||||||||||||||||||||||+----------------------------------------------------------------------------+     Use the ^ and v keys to select which entry is highlighted.          
+      Press enter to boot the selected OS, `e' to edit the commands       
+      before booting or `c' for a command-line.                             MonolithOS Granite (sistem A)                                              *MonolithOS Granite (sistem B)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          The highlighted entry will be executed automatically in 3s.                    The highlighted entry will be executed automatically in 2s.                    The highlighted entry will be executed automatically in 1s.                    The highlighted entry will be executed automatically in 0s.                   Booting `MonolithOS Granite (sistem B)'
+
+[    0.059358] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 52/65536 files, 15129/262144 blocks
+MONODATA: clean, 2181/1753088 files, 172273/7011835 blocks
+P+q6E616D65\]104\]3008;start=1c497c9aee434bdbac6eb6775d1c2a27;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=6c37d7ecf90f4cf7844bf8d44b7d7801;pid=1;pidfdid=2;comm=systemd;type=boot\]104\]104\]3008;start=0ed64c5ee07440bb83261cd3101a07cc;user=root;hostname=monolithos;machineid=b706f967a92342b4a25d2ee2ef2b9d4b;bootid=6c37d7ecf90f4cf7844bf8d44b7d7801;pid=215;pidfdid=216;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=cc66e2fc59e84abaac1e076f381ae642;type=service\P+q6E616D65\
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+Log in as root. Type exit to return.
+Password: 
+# echo slot=$(findmnt -no SOURCE /mnt/overlay >/dev/null; lsblk -no PARTN $(blki
+d -t $(grep -o 'root=PARTUUID=[^ ]*' /proc/cmdline | cut -d= -f2-) -o device))
+slot= 4
+# exit
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.8G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+
+  Shut down now? Type y to confirm: y
+]104\]3008;end=0ed64c5ee07440bb83261cd3101a07cc\[FAILED] Failed unmounting /var.
+]3008;end=1c497c9aee434bdbac6eb6775d1c2a27\[   12.933197] reboot: Power down

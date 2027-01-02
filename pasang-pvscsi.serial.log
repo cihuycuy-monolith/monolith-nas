@@ -1,0 +1,81 @@
+[    0.000000] Linux version 6.18.7 (runner@runnervmdxvd2) (x86_64-linux-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0, GNU ld (GNU Binutils) 2.43.1) #1 SMP PREEMPT_DYNAMIC Sat Jan  2 15:58:29 UTC 2027
+[    0.023847] Kernel command line: monolith.live console=ttyS0 loglevel=6 systemd.show_status=false monolith.autoinstall=auto monolith.test=1
+[    0.023896] random: crng init done
+[    0.068010] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+[    0.068600] CPUID[0d, 00]: eax=000600e7 ebx=00002b00 ecx=00002b00 edx=00000000
+[    0.069599] CPUID[0d, 01]: eax=0000001f ebx=000029c0 ecx=00000000 edx=00000000
+[    0.070599] CPUID[0d, 02]: eax=00000100 ebx=00000240 ecx=00000000 edx=00000000
+[    0.071599] CPUID[0d, 03]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.072599] CPUID[0d, 04]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.073600] CPUID[0d, 05]: eax=00000040 ebx=00000440 ecx=00000000 edx=00000000
+[    0.074599] CPUID[0d, 06]: eax=00000200 ebx=00000480 ecx=00000000 edx=00000000
+[    0.075599] CPUID[0d, 07]: eax=00000400 ebx=00000680 ecx=00000000 edx=00000000
+[    0.076599] CPUID[0d, 08]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.077598] CPUID[0d, 09]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.078599] CPUID[0d, 0a]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.079599] CPUID[0d, 0b]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.080599] CPUID[0d, 0c]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.081599] CPUID[0d, 0d]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.082599] CPUID[0d, 0e]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.083599] CPUID[0d, 0f]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.084600] CPUID[0d, 10]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.085599] CPUID[0d, 11]: eax=00000040 ebx=00000ac0 ecx=00000002 edx=00000000
+[    0.086599] CPUID[0d, 12]: eax=00002000 ebx=00000b00 ecx=00000006 edx=00000000
+[    0.087599] CPUID[0d, 13]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.088599] CPUID[0d, 14]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.089600] CPUID[0d, 15]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.090599] CPUID[0d, 16]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.091599] CPUID[0d, 17]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.092598] CPUID[0d, 18]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.093599] CPUID[0d, 19]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.094599] CPUID[0d, 1a]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.095599] CPUID[0d, 1b]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.096599] CPUID[0d, 1c]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.097599] CPUID[0d, 1d]: eax=00000000 ebx=00000000 ecx=00000000 edx=00000000
+[    0.133610] audit: type=2000 audit(1798906662.582:1): state=initialized audit_enabled=0 res=1
+[    0.259368] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+[    0.274639] SCSI subsystem initialized
+[    0.281702] VFS: Disk quotas dquot_6.6.0
+[    0.295897] Initialise system trusted keyrings
+[    0.298358] NFS: Registering the id_resolver key type
+[    0.300436] Key type id_resolver registered
+[    0.302115] Key type id_legacy registered
+[    0.311411] Key type asymmetric registered
+[    0.312918] Asymmetric key parser 'x509' registered
+[    0.318411] 3ware 9000 Storage Controller device driver for Linux v2.26.02.014.
+[    0.332880] vmw_pvscsi 0000:00:04.0: vmw_pvscsi: PVSCSI_CMD_CONFIG failed. hostStatus = 0x1a, scsiStatus = 0x2
+[    0.340901] scsi 0:0:0:0: Direct-Access     QEMU     QEMU HARDDISK    2.5+ PQ: 0 ANSI: 5
+[    0.441319] sd 0:0:0:0: Attached scsi generic sg0 type 0
+[    0.443470] sd 0:0:0:0: Power-on or device reset occurred
+[    0.445769] sd 0:0:0:0: [sda] 67108864 512-byte logical blocks: (34.4 GB/32.0 GiB)
+[    0.449123] sd 0:0:0:0: [sda] Write Protect is off
+[    0.451257] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, doesn't support DPO or FUA
+[    0.461382] Bridge firewalling registered
+[    0.463029] Key type dns_resolver registered
+[    0.469582] Loading compiled-in X.509 certificates
+[    0.473525] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    0.477483] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    0.479468] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    0.482339] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    0.572873] sd 0:0:0:0: [sda] Attached SCSI disk
+[    0.611379] scsi 2:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+[    0.643610] sr 2:0:0:0: Attached scsi generic sg1 type 5
+P+q6E616D65\]104\]3008;start=e1accfebe2c64bfeb2ad5b46663dd0d0;user=root;hostname=monolithos;machineid=7885d8cd575a4589be6fe5fd3a302715;bootid=67acff50eb4a4d6ab813ed68e55b2010;pid=1;pidfdid=2;comm=systemd;type=boot\[    1.605400] systemd[1]: /usr/lib/systemd/system/ctdb.service:12: PIDFile= references a path below legacy directory /var/run/, updating /var/run/ctdb/ctdbd.pid → /run/ctdb/ctdbd.pid; please update the unit file accordingly.
+[    1.763807] audit: type=1334 audit(1798906664.212:2): prog-id=7 op=LOAD
+[    1.766694] audit: type=1334 audit(1798906664.215:3): prog-id=8 op=LOAD
+[    1.846501] audit: type=1334 audit(1798906664.294:4): prog-id=9 op=LOAD
+]104\]104\]3008;start=5f19c23c32c94bba878150889d350ee6;user=root;hostname=monolithos;machineid=7885d8cd575a4589be6fe5fd3a302715;bootid=67acff50eb4a4d6ab813ed68e55b2010;pid=166;pidfdid=167;comm=(nstaller);servicename=monolith-installer.service;invocationid=047e878952a44199ab310ab0d037b4cc;type=service\MONOLITH-INSTALL ke /dev/sda
+[2%] Checking /dev/sda
+[5%] Creating the partition table
+[15%] Formatting partitions
+[30%] Copying the system
+[65%] Verifying the copy
+[75%] Saving settings
+[85%] Installing the boot loader (BIOS and UEFI)
+[95%] Finishing
+[100%] Done
+MONOLITH-INSTALL-OK
+]104\]3008;end=5f19c23c32c94bba878150889d350ee6\]3008;end=e1accfebe2c64bfeb2ad5b46663dd0d0\[   18.265341] systemd-udevd[153]: Failed to remove file descriptor "config-serialization" from the store, ignoring: Connection refused
+[   18.280758] (sd-umount)[339]: Failed to unmount /run/shutdown/mounts/df69ebf921acf381: Device or resource busy
+[   18.285707] systemd-shutdown[1]: Unable to finalize remaining file systems, loop devices, ignoring.
+[   18.343903] reboot: Power down

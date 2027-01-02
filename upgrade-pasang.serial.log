@@ -1,0 +1,16 @@
+[    0.055907] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+P+q6E616D65\]104\]3008;start=3ba5b54b6a954d26969eda15cc3224a8;user=root;hostname=monolithos;machineid=662a4839ff4d47a0b03c0f1c4e6235e7;bootid=57c67f68bc8947c491bdd5a2d13e7376;pid=1;pidfdid=2;comm=systemd;type=boot\]104\]104\]3008;start=f2d87b53e43949c1bc1cb747645a0d8a;user=root;hostname=monolithos;machineid=662a4839ff4d47a0b03c0f1c4e6235e7;bootid=57c67f68bc8947c491bdd5a2d13e7376;pid=158;pidfdid=159;comm=(nstaller);servicename=monolith-installer.service;invocationid=af54d1ff929243b8902f621c313aa9cc;type=service\MONOLITH-INSTALL ke /dev/vda
+[2%] Checking /dev/vda
+[5%] Creating the partition table
+[15%] Formatting partitions
+[30%] Copying the system
+[65%] Verifying the copy
+[75%] Saving settings
+[85%] Installing the boot loader (BIOS and UEFI)
+[95%] Finishing
+[100%] Done
+MONOLITH-INSTALL-OK
+]104\]3008;end=f2d87b53e43949c1bc1cb747645a0d8a\]3008;end=3ba5b54b6a954d26969eda15cc3224a8\[   18.091217] systemd-udevd[148]: Failed to remove file descriptor "config-serialization" from the store, ignoring: Connection refused
+[   18.109583] (sd-umount)[312]: Failed to unmount /run/shutdown/mounts/3b07f4698b327268: Device or resource busy
+[   18.113318] systemd-shutdown[1]: Unable to finalize remaining file systems, loop devices, ignoring.
+[   18.173019] reboot: Power down

@@ -1,0 +1,59 @@
+[=3h[=3h[=3hBdsDxe: loading Boot0001 "UEFI QEMU QEMU HARDDISK " from PciRoot(0x0)/Pci(0x3,0x0)/Scsi(0x0,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU QEMU HARDDISK " from PciRoot(0x0)/Pci(0x3,0x0)/Scsi(0x0,0x0)
+GNU GRUB  version 2.14
+
++----------------------------------------------------------------------------+||||||||||||||||||||||||+----------------------------------------------------------------------------+     Use the ^ and v keys to select which entry is highlighted.          
+      Press enter to boot the selected OS, `e' to edit the commands       
+      before booting or `c' for a command-line.                            *MonolithOS Granite (sistem A)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   GNU GRUB  version 2.14
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐││││││││││││││││││││││││││││││││││││││└────────────────────────────────────────────────────────────────────────────────────────────────┘     Use the ▲ and ▼ keys to select which entry is highlighted.                              
+      Press enter to boot the selected OS, `e' to edit the commands before booting or `c' for 
+      a command-line.                                                                         [05;:0H *MonolithOS Granite (sistem A)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  [23;:0H    The highlighted entry will be executed automatically in 3s.                                        The highlighted entry will be executed automatically in 3s.                    The highlighted entry will be executed automatically in 2s.                                        The highlighted entry will be executed automatically in 2s.                    The highlighted entry will be executed automatically in 1s.                                        The highlighted entry will be executed automatically in 1s.                    The highlighted entry will be executed automatically in 0s.                                        The highlighted entry will be executed automatically in 0s.                     Booting `MonolithOS Granite (sistem A)'Booting `MonolithOS Granite (sistem A)'
+
+
+
+[    0.043959] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 54/65536 files, 15128/262144 blocks
+MONODATA: clean, 81/1753088 files, 154195/7011835 blocks
+P+q6E616D65\]104\]3008;start=5f1aae96fffd445a9d011926e86915d7;user=root;hostname=monolithos;machineid=976c8d30639e4b128d1c70870f145ae7;bootid=0c52e55676c4492799b9bfa5f82310cc;pid=1;pidfdid=2;comm=systemd;type=boot\MONOLITH-TEST root-hanya-baca OK
+MONOLITH-TEST data OK
+MONOLITH-TEST folder-data OK
+MONOLITH-TEST versi OK
+MONOLITH-TEST konsol OK
+MONOLITH-TEST swap OK
+MONOLITH-TEST samba OK
+MONOLITH-TEST web OK
+MONOLITH-TEST machine-id OK
+MONOLITH-TEST firewall OK
+MONOLITH-TEST boot-kedua OK
+MONOLITH-TEST bertahan-etc OK
+MONOLITH-TEST bertahan-machine-id OK
+MONOLITH-TEST bertahan-var OK
+MONOLITH-TEST bertahan-docker OK
+MONOLITH-TEST docker OK
+MONOLITH-TEST compose OK
+MONOLITH-TEST data-docker OK
+MONOLITH-TEST unit-gagal: 
+MONOLITH-TEST selesai
+]104\]104\]3008;start=e74327cbc1c640d284d83004cba3f670;user=root;hostname=monolithos;machineid=976c8d30639e4b128d1c70870f145ae7;bootid=0c52e55676c4492799b9bfa5f82310cc;pid=217;pidfdid=218;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=0411ea848deb4804a2ff8265e256dcb2;type=service\P+q6E616D65\
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.9G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.2 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+]104\]3008;end=e74327cbc1c640d284d83004cba3f670\[FAILED] Failed unmounting /var.
+]3008;end=5f1aae96fffd445a9d011926e86915d7\[   15.882909] reboot: Power down

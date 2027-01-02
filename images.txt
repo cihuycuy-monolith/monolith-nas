@@ -1,0 +1,12 @@
+total 430300
+drwxr-xr-x 2 runner runner      4096 Jan  2 15:26 bnx2
+drwxr-xr-x 2 runner runner      4096 Jan  2 15:26 bnx2x
+-rw-r--r-- 1 runner runner  18891776 Jan  2 15:58 bzImage
+drwxr-xr-x 3 runner runner      4096 Jan  2 15:28 efi-part
+-rw-r--r-- 1 runner runner    168721 Jan  2 15:28 grub-eltorito.img
+-rw-r--r-- 1 runner runner    166673 Jan  2 15:28 grub.img
+drwxr-xr-x 3 runner runner      4096 Jan  2 15:26 intel
+-rw-r--r-- 1 runner runner 226568192 Jan  2 15:59 monolithos-1.3.3-x86_64.iso
+-rw-r--r-- 1 runner runner 194797568 Jan  2 15:59 rootfs.squashfs
+drwxr-xr-x 2 runner runner      4096 Jan  2 15:26 rtl_nic
+drwxr-xr-x 2 runner runner      4096 Jan  2 15:26 tigon

@@ -1,0 +1,1 @@
+qemu-system-x86_64: -chardev socket,id=s0,path=/tmp/monolith-test/pasang-virtio.ser,server=on,wait=on: info: QEMU waiting for connection on: disconnected:unix:/tmp/monolith-test/pasang-virtio.ser,server=on

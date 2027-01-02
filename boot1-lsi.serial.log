@@ -1,0 +1,47 @@
+GNU GRUB  version 2.14
+
++----------------------------------------------------------------------------+||||||||||||||||||||||||+----------------------------------------------------------------------------+     Use the ^ and v keys to select which entry is highlighted.          
+      Press enter to boot the selected OS, `e' to edit the commands       
+      before booting or `c' for a command-line.                            *MonolithOS Granite (sistem A)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      The highlighted entry will be executed automatically in 3s.                    The highlighted entry will be executed automatically in 2s.                    The highlighted entry will be executed automatically in 1s.                    The highlighted entry will be executed automatically in 0s.                   Booting `MonolithOS Granite (sistem A)'
+
+[    0.057687] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 18/65536 files, 13025/262144 blocks
+MONODATA: clean, 12/1753088 files, 154091/7011835 blocks
+P+q6E616D65\]104\]3008;start=aea0092192fb40eaab37b5c42d9c0c48;user=root;hostname=monolithos;machineid=70628621d55f48b38ecac8c1f8248a54;bootid=80a81546bdb74615baa382156c11ebce;pid=1;pidfdid=2;comm=systemd;type=boot\MONOLITH-TEST root-hanya-baca OK
+MONOLITH-TEST data OK
+MONOLITH-TEST folder-data OK
+MONOLITH-TEST versi OK
+MONOLITH-TEST konsol OK
+MONOLITH-TEST swap OK
+MONOLITH-TEST samba OK
+MONOLITH-TEST web OK
+MONOLITH-TEST machine-id OK
+MONOLITH-TEST firewall OK
+MONOLITH-TEST boot-pertama OK
+MONOLITH-TEST docker OK
+MONOLITH-TEST compose OK
+MONOLITH-TEST data-docker OK
+MONOLITH-TEST unit-gagal: 
+MONOLITH-TEST selesai
+]104\]104\]3008;start=4a7d04e76b0948379eba64d18872a981;user=root;hostname=monolithos;machineid=70628621d55f48b38ecac8c1f8248a54;bootid=80a81546bdb74615baa382156c11ebce;pid=217;pidfdid=218;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=ceaeaa9b53784140b5625e6f77bfac45;type=service\P+q6E616D65\
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.9G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+]104\[FAILED] Failed unmounting /var.
+]3008;end=aea0092192fb40eaab37b5c42d9c0c48\[   20.193900] reboot: Power down

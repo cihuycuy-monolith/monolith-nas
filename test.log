@@ -1,0 +1,35 @@
+LULUS boot bios cd (34 dtk)
+LULUS boot bios usb (36 dtk)
+LULUS boot uefi cd (34 dtk)
+LULUS boot uefi usb (34 dtk)
+LULUS layar bios (64 dtk)
+LULUS layar uefi (68 dtk)
+LULUS wizard (113 dtk)
+  disk dan RAID: beres
+  backup: beres
+  app center: beres
+  ganti port: beres
+  pembaruan rusak kembali ke sistem lama: beres
+  pembaruan A/B: beres
+LULUS fitur: disk, RAID, backup, aplikasi, port, update (182 dtk)
+  akun, berkas, dan aplikasi lama utuh: beres
+  app di dalam jendela dan pengaturan aplikasi: beres
+  subtitle dan format foto/musik: beres
+  ukuran folder: beres
+  berbagi SMB: beres
+  salin/timpa, cari, thumbnail, Trash: beres
+  daya: {"battery": {"health": null, "name": null, "percent": null, "powerWatts": null, "present": false, "status": "Not present"}, "cpu": {"cores": 2, "loadAvg": [0.1, 0.03, 0.01], "model": "INTEL(R) XEON(R) PLATINUM 8573C", "tempC": null, "usagePercent": 0}, "epochMs": 1798906256302, "memory": {"availableBytes": 2966167552, "totalBytes": 3113652224, "usagePercent": 4.736709863201472, "usedBytes": 147484672}, "network": {"connected": true, "interfaceName": "ens4", "interfaces": [{"ipv4": "10.0.2.15", "mac": "52:54:00:12:34:56", "name": "ens4"}], "ipv4": "10.0.2.15", "rxBytesPerSec": 29.01506418609946
+  aplikasi baru (compose) di sistem B: beres
+  katalog: 183 aplikasi, galat None
+  panel drives: ['Home']
+  aplikasi katalog syncthing di sistem B: beres
+  shutdown dari web tanpa sandi: beres
+LULUS update dari rilis sebelumnya lewat .monas (145 dtk)
+LULUS disk sata + e1000 (70 dtk)
+LULUS disk nvme + e1000e (63 dtk)
+LULUS disk virtio + virtio-net-pci (62 dtk)
+LULUS disk ide + rtl8139 (77 dtk)
+LULUS disk virtio-scsi + virtio-net-pci (61 dtk)
+LULUS disk pvscsi + vmxnet3 (61 dtk)
+LULUS disk mptsas + igb (58 dtk)
+LULUS disk lsi + pcnet (70 dtk)

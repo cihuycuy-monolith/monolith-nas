@@ -1,0 +1,45 @@
+[    0.055722] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 54/65536 files, 15129/262144 blocks
+MONODATA: clean, 81/1753088 files, 154194/7011835 blocks
+P+q6E616D65\]104\]3008;start=067c075024464988bd37b53fd5a5f3ad;user=root;hostname=monolithos;machineid=54efe2403bd34c908554d12eb7b1ba82;bootid=d8eb45c0f99f4b6e9ecbc88348b9251f;pid=1;pidfdid=2;comm=systemd;type=boot\MONOLITH-TEST root-hanya-baca OK
+MONOLITH-TEST data OK
+MONOLITH-TEST folder-data OK
+MONOLITH-TEST versi OK
+MONOLITH-TEST konsol OK
+MONOLITH-TEST swap OK
+MONOLITH-TEST samba OK
+MONOLITH-TEST web OK
+MONOLITH-TEST machine-id OK
+MONOLITH-TEST firewall OK
+]104\]104\MONOLITH-TEST boot-kedua OK
+MONOLITH-TEST bertahan-etc OK
+MONOLITH-TEST bertahan-machine-id OK
+MONOLITH-TEST bertahan-var OK
+MONOLITH-TEST bertahan-docker OK
+MONOLITH-TEST docker OK
+]3008;start=44a8e8f9524a4bdd88329a13801f39a6;user=root;hostname=monolithos;machineid=54efe2403bd34c908554d12eb7b1ba82;bootid=d8eb45c0f99f4b6e9ecbc88348b9251f;pid=221;pidfdid=222;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=8954ae5a7db941e1b28f015f4af4dfeb;type=service\P+q6E616D65\MONOLITH-TEST compose OK
+MONOLITH-TEST data-docker OK
+MONOLITH-TEST unit-gagal: 
+MONOLITH-TEST selesai
+
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.9G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.2 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+]104\]3008;end=44a8e8f9524a4bdd88329a13801f39a6\[FAILED] Failed unmounting /var.
+]3008;end=067c075024464988bd37b53fd5a5f3ad\[   18.465955] reboot: Power down

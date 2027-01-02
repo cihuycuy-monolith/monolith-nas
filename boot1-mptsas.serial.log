@@ -1,0 +1,41 @@
+[    0.057630] XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes
+MONOCONF: clean, 18/65536 files, 13025/262144 blocks
+MONODATA: clean, 12/1753088 files, 154091/7011835 blocks
+P+q6E616D65\]104\]3008;start=d98c93657e334f79ad1f3ec9cf0d969d;user=root;hostname=monolithos;machineid=54efe2403bd34c908554d12eb7b1ba82;bootid=b1a4fb0cf56c4108bb9a19c435e900f5;pid=1;pidfdid=2;comm=systemd;type=boot\MONOLITH-TEST root-hanya-baca OK
+MONOLITH-TEST data OK
+MONOLITH-TEST folder-data OK
+MONOLITH-TEST versi OK
+MONOLITH-TEST konsol OK
+MONOLITH-TEST swap OK
+MONOLITH-TEST samba OK
+MONOLITH-TEST web OK
+MONOLITH-TEST machine-id OK
+MONOLITH-TEST firewall OK
+]104\]104\MONOLITH-TEST boot-pertama OK
+]3008;start=795550ae02094737aad52c6ea9c01534;user=root;hostname=monolithos;machineid=54efe2403bd34c908554d12eb7b1ba82;bootid=b1a4fb0cf56c4108bb9a19c435e900f5;pid=218;pidfdid=219;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=4c669a1d79b94da885b6147e44504b5a;type=service\P+q6E616D65\
+
+                 +++++++++      OS: MonolithOS Granite v1.3.3
+                 +++++++++      Kernel: 6.18.7
+    #########    +++++++++      Uptime: 0m
+    #########    +++++++++      Disk: 25.9G free of 26.2G
+    #########    +++++++++      CPU: INTEL XEON PLATINUM 8573C (2)
+    #########    +++++++++      GPU: Vendor 1234 Device 1111
+    #########    +++++++++      RAM: 0.1 GiB used of 2.9 GiB
+    #########    +++++++++      IP Address: 10.0.2.15
+    #########    +++++++++      Build Date: 2027-01-02
+    #########    +++++++++      [1] Refresh
+    #########    +++++++++      [2] DHCP Network
+    #########    +++++++++      [3] Change Root Password
+    #########    +++++++++      [4] Change web Password
+    #########    +++++++++      [5] Shell
+    #########    +++++++++      [6] Reboot
+==============================  [7] Shutdown
+
+Open the MonolithOS UI in the browser using the listed IP Address.
+MONOLITH-TEST docker OK
+MONOLITH-TEST compose OK
+MONOLITH-TEST data-docker OK
+MONOLITH-TEST unit-gagal: 
+MONOLITH-TEST selesai
+]104\[FAILED] Failed unmounting /var.
+]3008;end=d98c93657e334f79ad1f3ec9cf0d969d\[   19.644904] reboot: Power down
