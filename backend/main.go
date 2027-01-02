@@ -51,6 +51,7 @@ type server struct {
 	busy       sync.Mutex // satu operasi sistem (reset atau update) pada satu waktu
 	rebooting  atomic.Bool
 	update     updater
+	usage      usageCache
 	sizes      *sizeCache
 	jobs       *jobRunner
 	smb        *smbMonitor
@@ -164,6 +165,7 @@ func (s *server) handler() http.Handler {
 	s.shareRoutes(mux)
 	s.jobRoutes(mux)
 	s.viewRoutes(mux)
+	s.usageRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		if s.rebooting.Load() {
 			writeJSON(w, 503, obj{"status": "rebooting"})

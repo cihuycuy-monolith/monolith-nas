@@ -4,6 +4,7 @@ import { ArrowLeft, Box, ExternalLink, Globe, MoreHorizontal, Play, RotateCw, Se
 import { useI18n } from '../../i18n/I18nContext';
 import type { AppId, AppInstallJobStatus, InstalledAppItem } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
+import { HostPathPicker } from './HostPathPicker';
 
 interface AppsSectionProps {
   installedApps: InstalledAppItem[];
@@ -181,7 +182,14 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
         </div>
         {list.map((item, index) => (
           <div key={index} className="flex items-center gap-2">
-            {fields.map(([field, placeholder]) => (
+            {fields.map(([field, placeholder]) =>
+              field === 'hostPath' ? (
+                <HostPathPicker
+                  key={field}
+                  value={item[field] ?? ''}
+                  onChange={(next) => update(list.map((row, i) => (i === index ? { ...row, [field]: next } : row)))}
+                />
+              ) : (
               <input
                 key={field}
                 type="text"
@@ -191,7 +199,8 @@ export const AppsSection: React.FC<AppsSectionProps> = ({ installedApps, onAppsC
                 onChange={(e) => update(list.map((row, i) => (i === index ? { ...row, [field]: e.target.value } : row)))}
                 className={FIELD}
               />
-            ))}
+              )
+            )}
             <button type="button" aria-label={t('finder.delete')} onClick={() => update(list.filter((_, i) => i !== index))} className="p-1 shrink-0">
               <X className="w-3.5 h-3.5" />
             </button>

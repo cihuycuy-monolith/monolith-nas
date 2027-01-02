@@ -150,3 +150,33 @@ func TestNameConflicts(t *testing.T) {
 		t.Fatal("sumber hilang")
 	}
 }
+
+func TestUsageByType(t *testing.T) {
+	s, c := admin(t)
+	os.WriteFile(filepath.Join(s.data, "Documents", "a.pdf"), make([]byte, 1000), 0o644)
+	os.WriteFile(filepath.Join(s.data, "Media", "b.mp4"), make([]byte, 2000), 0o644)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		res := c.call("GET", "/api/storage/usage", nil, 200)
+		if home, ok := res["mounts"].(obj)["home"].(obj); ok {
+			if home["document"].(float64) != 1000 || home["video"].(float64) != 2000 {
+				t.Fatal("rincian jenis berkas:", home)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("hitungan tidak selesai")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// Berkas di disk lain harus membawa scope dan diskId agar bisa dibuka.
+func TestEntryKeepsScope(t *testing.T) {
+	_, c := admin(t)
+	c.call("POST", "/api/files/create-text", obj{"parentPath": "Documents", "name": "x.txt", "content": "x"}, 201)
+	item := c.call("GET", "/api/files/list?path=Documents", nil, 200)["items"].([]any)[0].(obj)
+	if item["scope"] != "personal" || item["diskId"] != nil {
+		t.Fatal("scope:", item)
+	}
+}

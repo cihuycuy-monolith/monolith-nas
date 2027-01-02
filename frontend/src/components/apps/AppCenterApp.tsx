@@ -28,6 +28,7 @@ import type {
   InstalledAppItem,
   SafeUser,
 } from '../../types/monolith';
+import { HostPathPicker } from './HostPathPicker';
 import { apiRequest, getApiCsrfToken } from '../../utils/api';
 
 interface AppCenterAppProps {
@@ -427,16 +428,11 @@ export const AppCenterApp: React.FC<AppCenterAppProps> = ({
                     <p className="font-semibold">{t('appCenter.volumes')}</p>
                     {cfgVolumes.map((v, idx) => (
                       <div key={idx} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                        <input
-                          type="text"
+                        <HostPathPicker
                           value={v.hostPath}
-                          onChange={(e) =>
-                            setCfgVolumes((prev) =>
-                              prev.map((item, i) => (i === idx ? { ...item, hostPath: e.target.value } : item))
-                            )
+                          onChange={(next) =>
+                            setCfgVolumes((prev) => prev.map((item, i) => (i === idx ? { ...item, hostPath: next } : item)))
                           }
-                          placeholder="/DATA/AppData/..."
-                          className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-1.5 font-mono text-xs"
                         />
                         <span className="text-neutral-400">:</span>
                         <input

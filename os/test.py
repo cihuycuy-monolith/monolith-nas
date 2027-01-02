@@ -523,6 +523,14 @@ def check_disks(browser):
     disk_id = mounted["arsip"]["id"]
     browser.api("/api/files/create-text", {"scope": "disk", "diskId": disk_id, "parentPath": "", "name": "bukti.txt",
                                            "content": "tersimpan di raid"}, 201)
+    # Berkas di disk lain harus dikenali sebagai milik disk itu agar bisa dibuka.
+    item = next(i for i in browser.api(f"/api/files/list?scope=disk&diskId={disk_id}&path=")["items"]
+                if i["name"] == "bukti.txt")
+    assert item["scope"] == "disk" and item["diskId"] == disk_id, item
+    status, _, text = browser.request(
+        f"https://127.0.0.1:18443/api/files/download?scope=disk&diskId={disk_id}&path=bukti.txt")
+    assert status == 200 and "raid" in text, f"buka berkas disk: {status} {text[:200]}"
+    browser.api("/api/storage/usage")
     return disk_id
 
 

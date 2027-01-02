@@ -273,6 +273,10 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 				continue
 			}
 			e := entry(info, rel)
+			// Tanpa ini berkas di disk lain dibuka dari disk sistem dan gagal.
+			if q.Get("scope") == "disk" {
+				e.Scope, e.DiskID = "disk", q.Get("diskId")
+			}
 			e.Permanent = e.IsDir && lockedIn(req.user, q.Get("scope"), rel)
 			if e.IsDir {
 				size, known := s.sizes.get(filepath.Join(dir, d.Name()), 0)
@@ -454,6 +458,9 @@ func (s *server) fileRoutes(mux *http.ServeMux) {
 			return err
 		}
 		e := entry(info, cleanRel(q.Get("path")))
+		if q.Get("scope") == "disk" {
+			e.Scope, e.DiskID = "disk", q.Get("diskId")
+		}
 		if e.IsDir {
 			e.Size, e.Permanent = dirSize(full), lockedIn(req.user, q.Get("scope"), e.RelPath)
 		}

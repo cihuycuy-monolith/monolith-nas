@@ -24,6 +24,7 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import type {
   AccessMode,
+  DriveOverviewItem,
   PartitionInfo,
   StorageDiskInfo,
   StorageFormatTarget,
@@ -33,8 +34,11 @@ import type {
 import { apiRequest } from '../../utils/api';
 import { RaidSection } from './RaidSection';
 import { formatBytes } from '../../utils/format';
+import { DiskUsageBar, type StorageUsage } from './StorageBars';
 
 interface StorageManagerSectionProps {
+  drives: DriveOverviewItem[];
+  usage: StorageUsage | null;
   formatTarget?: StorageFormatTarget | null;
   onOpenDiskInFileManager?: (diskId: string) => void;
   onStorageMutated?: () => void;
@@ -52,6 +56,8 @@ type ModalState =
   | null;
 
 export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
+  drives,
+  usage,
   formatTarget,
   onOpenDiskInFileManager,
   onStorageMutated,
@@ -455,25 +461,7 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
             {/* Partition Capacity Visual Bar */}
             {selectedDisk.sizeBytes > 0 && (
               <div className="space-y-1.5">
-                <div className="flex h-3 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                  {selectedDisk.partitions.map((p, idx) => {
-                    const pct = Math.max(2, (p.sizeBytes / selectedDisk.sizeBytes) * 100);
-                    return (
-                      <div
-                        key={p.path}
-                        title={`${p.path} (${formatBytes(p.sizeBytes)})`}
-                        className={`h-full border-r border-white/60 dark:border-neutral-950/60 ${
-                          p.isSystemPartition
-                            ? 'monolith-accent'
-                            : idx % 2 === 0
-                              ? 'monolith-accent opacity-70'
-                              : 'monolith-accent opacity-45'
-                        }`}
-                        style={{ width: `${Math.min(100, pct)}%` }}
-                      />
-                    );
-                  })}
-                </div>
+                <DiskUsageBar disk={selectedDisk} drives={drives} usage={usage} />
                 <div className="flex flex-wrap items-center justify-between text-[11px] text-neutral-500 tabular-nums">
                   <span>
                     {selectedDisk.partitions.length === 0
@@ -714,6 +702,9 @@ export const StorageManagerSection: React.FC<StorageManagerSectionProps> = ({
                       </span>
                       <ChevronRight className="w-4 h-4 text-neutral-400" />
                     </div>
+                  </div>
+                  <div className="mt-3">
+                    <DiskUsageBar disk={disk} drives={drives} usage={usage} />
                   </div>
                 </button>
               );

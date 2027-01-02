@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { HardDrive } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
-import type { StorageFormatTarget, StorageOverview } from '../../types/monolith';
+import type { DrivesOverviewPayload, StorageFormatTarget, StorageOverview } from '../../types/monolith';
 import { apiRequest } from '../../utils/api';
 import { formatBytes } from '../../utils/format';
 import { UserAvatar } from '../UserAvatar';
 import { StorageManagerSection } from './StorageManagerSection';
+import { AllDrivesBar, type StorageUsage } from './StorageBars';
 
 interface StorageAppProps {
   isAdmin?: boolean;
@@ -25,9 +26,15 @@ export const StorageApp: React.FC<StorageAppProps> = ({
   const { t } = useI18n();
   const [data, setData] = useState<StorageOverview | null>(initialOverview);
 
+  const [drives, setDrives] = useState<DrivesOverviewPayload | null>(null);
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+
   const load = () => {
     // Gagal sesaat tidak mengosongkan angka yang sudah tampil.
     apiRequest<StorageOverview>('/api/storage/overview').then(setData).catch(() => {});
+    if (!isAdmin) return;
+    apiRequest<DrivesOverviewPayload>('/api/storage/drives').then(setDrives).catch(() => {});
+    apiRequest<StorageUsage>('/api/storage/usage').then(setUsage).catch(() => {});
   };
 
   // Angka kapasitas diperbarui sendiri; tidak ada tombol muat ulang.
@@ -109,46 +116,16 @@ export const StorageApp: React.FC<StorageAppProps> = ({
         </section>
       ) : (
         <>
-          {/* Volume Capacity */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-5">
-            <div className="flex items-start justify-between gap-4 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="monolith-accent flex h-10 w-10 items-center justify-center rounded-xl">
-                  <HardDrive className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold">{t('storage.primaryVolume')}</h3>
-                  <p className="text-xs font-mono text-neutral-500">{data.storageRoot}</p>
-                </div>
-              </div>
-              <span className="text-lg font-semibold font-mono tabular-nums">{data.usagePercent}%</span>
-            </div>
-
-            <div className="h-2.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden mb-4">
-              <div
-                className="monolith-accent h-full transition-all"
-                style={{ width: `${Math.min(100, data.usagePercent)}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-4 pt-2 border-t border-neutral-100 dark:border-neutral-900 text-xs">
-              <div>
-                <p className="text-neutral-500">{t('storage.totalCapacity')}</p>
-                <p className="mt-0.5 text-sm font-semibold font-mono tabular-nums">{formatBytes(data.totalBytes)}</p>
-              </div>
-              <div>
-                <p className="text-neutral-500">{t('storage.usedSpace')}</p>
-                <p className="mt-0.5 text-sm font-semibold font-mono tabular-nums">{formatBytes(data.usedBytes)}</p>
-              </div>
-              <div>
-                <p className="text-neutral-500">{t('storage.available')}</p>
-                <p className="mt-0.5 text-sm font-semibold font-mono tabular-nums">{formatBytes(data.freeBytes)}</p>
-              </div>
-            </div>
+          {/* Semua perangkat penyimpanan dalam satu garis */}
+          <section data-testid="all-drives-card" className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-3">
+            <h3 className="text-sm font-semibold">{t('panel.drives')}</h3>
+            <AllDrivesBar drives={drives?.items ?? data.drives?.items ?? []} />
           </section>
 
           {/* External & Internal Physical Disk Manager */}
           <StorageManagerSection
+            drives={drives?.items ?? data.drives?.items ?? []}
+            usage={usage}
             formatTarget={formatTarget}
             onOpenDiskInFileManager={onOpenDiskInFileManager}
             onStorageMutated={() => {

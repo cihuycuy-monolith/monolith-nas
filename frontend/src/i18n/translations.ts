@@ -745,6 +745,17 @@ const EN_US = {
   'finder.keepBoth': 'Keep both',
   'finder.download': 'Download',
   'finder.noResults': 'No matching files or folders',
+  'apps.autoFolder': 'Automatic app folder',
+  'apps.chooseFolder': 'Choose folder',
+  'apps.useFolder': 'Use this folder',
+  'storage.notMounted': 'Not mounted',
+  'storage.computing': 'Calculating…',
+  'storage.typePhotos': 'Photos',
+  'storage.typeVideos': 'Videos',
+  'storage.typeMusic': 'Music',
+  'storage.typeDocuments': 'Documents',
+  'storage.typeArchives': 'Archives',
+  'storage.typeOther': 'Other',
 } as const;
 
 export type TranslationKey = keyof typeof EN_US;
@@ -1443,6 +1454,17 @@ const ID: Record<TranslationKey, string> = {
   'finder.keepBoth': 'Duplikat',
   'finder.download': 'Unduh',
   'finder.noResults': 'Tidak ada file atau folder yang cocok',
+  'apps.autoFolder': 'Folder otomatis aplikasi',
+  'apps.chooseFolder': 'Pilih folder',
+  'apps.useFolder': 'Pakai folder ini',
+  'storage.notMounted': 'Belum terpasang',
+  'storage.computing': 'Menghitung…',
+  'storage.typePhotos': 'Foto',
+  'storage.typeVideos': 'Video',
+  'storage.typeMusic': 'Musik',
+  'storage.typeDocuments': 'Dokumen',
+  'storage.typeArchives': 'Arsip',
+  'storage.typeOther': 'Lainnya',
 };
 
 const FR: Record<TranslationKey, string> = {
@@ -2139,6 +2161,17 @@ const FR: Record<TranslationKey, string> = {
   'finder.keepBoth': 'Garder les deux',
   'finder.download': 'Télécharger',
   'finder.noResults': 'Aucun fichier ni dossier correspondant',
+  'apps.autoFolder': 'Dossier automatique',
+  'apps.chooseFolder': 'Choisir',
+  'apps.useFolder': 'Utiliser ce dossier',
+  'storage.notMounted': 'Non monté',
+  'storage.computing': 'Calcul…',
+  'storage.typePhotos': 'Photos',
+  'storage.typeVideos': 'Vidéos',
+  'storage.typeMusic': 'Musique',
+  'storage.typeDocuments': 'Documents',
+  'storage.typeArchives': 'Archives',
+  'storage.typeOther': 'Autres',
 };
 
 const DE: Record<TranslationKey, string> = {
@@ -2835,6 +2868,17 @@ const DE: Record<TranslationKey, string> = {
   'finder.keepBoth': 'Beide behalten',
   'finder.download': 'Herunterladen',
   'finder.noResults': 'Keine passenden Dateien oder Ordner',
+  'apps.autoFolder': 'Automatischer App-Ordner',
+  'apps.chooseFolder': 'Ordner wählen',
+  'apps.useFolder': 'Diesen Ordner verwenden',
+  'storage.notMounted': 'Nicht eingehängt',
+  'storage.computing': 'Wird berechnet…',
+  'storage.typePhotos': 'Fotos',
+  'storage.typeVideos': 'Videos',
+  'storage.typeMusic': 'Musik',
+  'storage.typeDocuments': 'Dokumente',
+  'storage.typeArchives': 'Archive',
+  'storage.typeOther': 'Sonstiges',
 };
 
 const JA: Record<TranslationKey, string> = {
@@ -3531,6 +3575,17 @@ const JA: Record<TranslationKey, string> = {
   'finder.keepBoth': '両方残す',
   'finder.download': 'ダウンロード',
   'finder.noResults': '一致するファイルやフォルダはありません',
+  'apps.autoFolder': 'アプリの自動フォルダ',
+  'apps.chooseFolder': 'フォルダを選択',
+  'apps.useFolder': 'このフォルダを使う',
+  'storage.notMounted': '未マウント',
+  'storage.computing': '計算中…',
+  'storage.typePhotos': '写真',
+  'storage.typeVideos': 'ビデオ',
+  'storage.typeMusic': 'ミュージック',
+  'storage.typeDocuments': '書類',
+  'storage.typeArchives': 'アーカイブ',
+  'storage.typeOther': 'その他',
 };
 
 const ZH: Record<TranslationKey, string> = {
@@ -4226,6 +4281,17 @@ const ZH: Record<TranslationKey, string> = {
   'finder.keepBoth': '保留两者',
   'finder.download': '下载',
   'finder.noResults': '没有匹配的文件或文件夹',
+  'apps.autoFolder': '应用自动文件夹',
+  'apps.chooseFolder': '选择文件夹',
+  'apps.useFolder': '使用此文件夹',
+  'storage.notMounted': '未挂载',
+  'storage.computing': '正在计算…',
+  'storage.typePhotos': '照片',
+  'storage.typeVideos': '视频',
+  'storage.typeMusic': '音乐',
+  'storage.typeDocuments': '文稿',
+  'storage.typeArchives': '压缩包',
+  'storage.typeOther': '其他',
 };
 
 const KO: Record<TranslationKey, string> = {
@@ -4922,6 +4988,17 @@ const KO: Record<TranslationKey, string> = {
   'finder.keepBoth': '둘 다 유지',
   'finder.download': '다운로드',
   'finder.noResults': '일치하는 파일이나 폴더가 없습니다',
+  'apps.autoFolder': '앱 자동 폴더',
+  'apps.chooseFolder': '폴더 선택',
+  'apps.useFolder': '이 폴더 사용',
+  'storage.notMounted': '마운트 안 됨',
+  'storage.computing': '계산 중…',
+  'storage.typePhotos': '사진',
+  'storage.typeVideos': '비디오',
+  'storage.typeMusic': '음악',
+  'storage.typeDocuments': '문서',
+  'storage.typeArchives': '압축 파일',
+  'storage.typeOther': '기타',
 };
 
 const HI: Record<TranslationKey, string> = {
@@ -5618,6 +5695,17 @@ const HI: Record<TranslationKey, string> = {
   'finder.keepBoth': 'दोनों रखें',
   'finder.download': 'डाउनलोड',
   'finder.noResults': 'कोई मिलती फ़ाइल या फ़ोल्डर नहीं',
+  'apps.autoFolder': 'ऐप का स्वचालित फ़ोल्डर',
+  'apps.chooseFolder': 'फ़ोल्डर चुनें',
+  'apps.useFolder': 'यह फ़ोल्डर उपयोग करें',
+  'storage.notMounted': 'माउंट नहीं है',
+  'storage.computing': 'गणना हो रही है…',
+  'storage.typePhotos': 'फ़ोटो',
+  'storage.typeVideos': 'वीडियो',
+  'storage.typeMusic': 'संगीत',
+  'storage.typeDocuments': 'दस्तावेज़',
+  'storage.typeArchives': 'संग्रह',
+  'storage.typeOther': 'अन्य',
 };
 
 const AR: Record<TranslationKey, string> = {
@@ -6314,6 +6402,17 @@ const AR: Record<TranslationKey, string> = {
   'finder.keepBoth': 'الاحتفاظ بكليهما',
   'finder.download': 'تنزيل',
   'finder.noResults': 'لا توجد ملفات أو مجلدات مطابقة',
+  'apps.autoFolder': 'مجلد التطبيق التلقائي',
+  'apps.chooseFolder': 'اختيار مجلد',
+  'apps.useFolder': 'استخدام هذا المجلد',
+  'storage.notMounted': 'غير مركّب',
+  'storage.computing': 'جارٍ الحساب…',
+  'storage.typePhotos': 'الصور',
+  'storage.typeVideos': 'الفيديو',
+  'storage.typeMusic': 'الموسيقى',
+  'storage.typeDocuments': 'المستندات',
+  'storage.typeArchives': 'الأرشيفات',
+  'storage.typeOther': 'أخرى',
 };
 
 const MS: Record<TranslationKey, string> = {
@@ -7010,6 +7109,17 @@ const MS: Record<TranslationKey, string> = {
   'finder.keepBoth': 'Simpan kedua-duanya',
   'finder.download': 'Muat turun',
   'finder.noResults': 'Tiada fail atau folder yang sepadan',
+  'apps.autoFolder': 'Folder automatik aplikasi',
+  'apps.chooseFolder': 'Pilih folder',
+  'apps.useFolder': 'Guna folder ini',
+  'storage.notMounted': 'Belum dipasang',
+  'storage.computing': 'Mengira…',
+  'storage.typePhotos': 'Foto',
+  'storage.typeVideos': 'Video',
+  'storage.typeMusic': 'Muzik',
+  'storage.typeDocuments': 'Dokumen',
+  'storage.typeArchives': 'Arkib',
+  'storage.typeOther': 'Lain-lain',
 };
 
 const ES: Record<TranslationKey, string> = {
@@ -7706,6 +7816,17 @@ const ES: Record<TranslationKey, string> = {
   'finder.keepBoth': 'Conservar ambos',
   'finder.download': 'Descargar',
   'finder.noResults': 'No hay archivos ni carpetas que coincidan',
+  'apps.autoFolder': 'Carpeta automática',
+  'apps.chooseFolder': 'Elegir carpeta',
+  'apps.useFolder': 'Usar esta carpeta',
+  'storage.notMounted': 'Sin montar',
+  'storage.computing': 'Calculando…',
+  'storage.typePhotos': 'Fotos',
+  'storage.typeVideos': 'Vídeos',
+  'storage.typeMusic': 'Música',
+  'storage.typeDocuments': 'Documentos',
+  'storage.typeArchives': 'Archivos comprimidos',
+  'storage.typeOther': 'Otros',
 };
 
 const PT: Record<TranslationKey, string> = {
@@ -8402,6 +8523,17 @@ const PT: Record<TranslationKey, string> = {
   'finder.keepBoth': 'Manter os dois',
   'finder.download': 'Baixar',
   'finder.noResults': 'Nenhum arquivo ou pasta correspondente',
+  'apps.autoFolder': 'Pasta automática',
+  'apps.chooseFolder': 'Escolher pasta',
+  'apps.useFolder': 'Usar esta pasta',
+  'storage.notMounted': 'Não montado',
+  'storage.computing': 'Calculando…',
+  'storage.typePhotos': 'Fotos',
+  'storage.typeVideos': 'Vídeos',
+  'storage.typeMusic': 'Música',
+  'storage.typeDocuments': 'Documentos',
+  'storage.typeArchives': 'Arquivos compactados',
+  'storage.typeOther': 'Outros',
 };
 
 export const TRANSLATIONS: Record<SystemLanguageCode, Record<TranslationKey, string>> = {

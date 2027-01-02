@@ -90,6 +90,7 @@ export interface FileEntry {
   relPath: string;
   scope: FileScope;
   diskId?: string;
+  parentRelPath?: string;
   isDir: boolean;
   isPermanent?: boolean;
   sizeBytes: number;
